@@ -62,6 +62,11 @@ const userSchema = new mongoose.Schema(
       select: false,
       default: null,
     },
+    authProviders: {
+      type: [String],
+      enum: ['local', 'google', 'github', 'microsoft'],
+      default: ['local'],
+    },
     oauthProviders: {
       google: { id: { type: String, default: null } },
       github: { id: { type: String, default: null } },
@@ -77,6 +82,8 @@ const userSchema = new mongoose.Schema(
   }
 );
 
+userSchema.index({ createdAt: -1 });
+
 userSchema.methods.comparePassword = async function comparePassword(plainText) {
   if (!this.passwordHash) return false;
   return bcrypt.compare(plainText, this.passwordHash);
@@ -90,6 +97,7 @@ userSchema.methods.toSafeJSON = function toSafeJSON() {
     avatarUrl: this.avatarUrl,
     major: this.major,
     isEmailVerified: this.isEmailVerified,
+    authProviders: this.authProviders,
     connectedProviders: {
       google: Boolean(this.oauthProviders?.google?.id),
       github: Boolean(this.oauthProviders?.github?.id),

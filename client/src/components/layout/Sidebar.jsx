@@ -1,9 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import {
   ChevronDown,
   ChevronRight,
-  FileText,
   FolderOpen,
   LayoutDashboard,
   Plus,
@@ -12,20 +11,22 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { MOCK_NOTEBOOKS } from '@/data/mockNotes';
 import { useAppStore } from '@/store/useAppStore';
 import { useAuthStore } from '@/store/useAuthStore';
+import { useNotebookStore } from '@/store/useNotebookStore';
 
 export function Sidebar() {
   const { isSidebarCollapsed, isMobileSidebarOpen, setMobileSidebarOpen } = useAppStore();
   const user = useAuthStore((s) => s.user);
+  const { notebooks, hasLoaded, fetchNotebooks } = useNotebookStore();
 
   const [allNotesOpen, setAllNotesOpen] = useState(true);
-  const [expandedNotebooks, setExpandedNotebooks] = useState({ 'nb-cs301': true });
 
-  const toggleNotebook = (id) => {
-    setExpandedNotebooks((prev) => ({ ...prev, [id]: !prev[id] }));
-  };
+  useEffect(() => {
+    if (!hasLoaded) {
+      fetchNotebooks();
+    }
+  }, [hasLoaded, fetchNotebooks]);
 
   const closeMobile = () => setMobileSidebarOpen(false);
 
@@ -141,58 +142,26 @@ export function Sidebar() {
 
             {!collapsed && allNotesOpen && (
               <div className="space-y-1 pl-1.5 pt-0.5 animate-fade-in">
-                {MOCK_NOTEBOOKS.map((notebook) => {
-                  const isOpen = !!expandedNotebooks[notebook.id];
-                  return (
-                    <div key={notebook.id} className="space-y-0.5">
-                      <div className="flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-secondary/70 transition-colors">
-                        <button
-                          type="button"
-                          onClick={() => toggleNotebook(notebook.id)}
-                          className="p-0.5 text-muted-foreground hover:text-foreground"
-                          aria-label={`Toggle ${notebook.title}`}
-                        >
-                          {isOpen ? (
-                            <ChevronDown className="h-3 w-3" />
-                          ) : (
-                            <ChevronRight className="h-3 w-3" />
-                          )}
-                        </button>
-                        <Link
-                          to={`/notebooks/${notebook.id}`}
-                          onClick={closeMobile}
-                          className="flex flex-1 items-center gap-2 truncate text-xs font-medium text-foreground/90"
-                        >
-                          <span className={cn('h-2 w-2 rounded-full shrink-0', notebook.color)} />
-                          <span className="truncate">{notebook.title}</span>
-                        </Link>
-                      </div>
-
-                      {isOpen && (
-                        <div className="ml-4 space-y-0.5 border-l border-border/80 pl-2">
-                          {notebook.pages.map((page) => (
-                            <NavLink
-                              key={page.id}
-                              to={`/editor/${page.id}`}
-                              onClick={closeMobile}
-                              className={({ isActive }) =>
-                                cn(
-                                  'flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors truncate',
-                                  isActive
-                                    ? 'bg-accent text-accent-foreground font-medium'
-                                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
-                                )
-                              }
-                            >
-                              <FileText className="h-3 w-3 shrink-0" />
-                              <span className="truncate">{page.title}</span>
-                            </NavLink>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                {notebooks.length === 0 ? (
+                  <p className="px-2.5 py-1.5 text-xs text-muted-foreground">
+                    No notebooks yet.
+                  </p>
+                ) : (
+                  notebooks.map((notebook) => (
+                    <Link
+                      key={notebook._id}
+                      to={`/notebooks/${notebook._id}`}
+                      onClick={closeMobile}
+                      className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium text-foreground/90 hover:bg-secondary/70 transition-colors truncate"
+                    >
+                      <span
+                        className="h-2 w-2 rounded-full shrink-0"
+                        style={{ backgroundColor: notebook.color || '#8BD7D1' }}
+                      />
+                      <span className="truncate">{notebook.title}</span>
+                    </Link>
+                  ))
+                )}
               </div>
             )}
           </div>

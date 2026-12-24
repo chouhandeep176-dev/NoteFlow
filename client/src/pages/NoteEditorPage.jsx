@@ -12,11 +12,12 @@ import {
   Italic,
   List,
   ListOrdered,
+  Loader2,
   PanelLeft,
   PanelRight,
-  Plus,
   Quote,
   Redo2,
+  Save,
   Send,
   Sparkles,
   Strikethrough,
@@ -25,6 +26,7 @@ import {
 } from 'lucide-react';
 import { getTipTapExtensions } from '@/lib/tiptap';
 import { ALL_MOCK_PAGES, MOCK_NOTEBOOKS } from '@/data/mockNotes';
+import { notebookService } from '@/services/notebookService';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -43,59 +45,121 @@ const AI_QUICK_ACTIONS = [
 
 const MOCK_AI_RESPONSES = {
   Summarize:
-    '<h3>Summary</h3><ul><li>Dijkstra finds shortest paths from a single source in graphs with non-negative weights.</li><li>Uses a min-priority queue to greedily finalize the closest unvisited vertex.</li><li>Runs in <code>O((V + E) log V)</code> with a binary heap.</li></ul>',
+    '<h3>Summary</h3><ul><li>Key points condensed into clear, exam-ready bullets.</li></ul>',
   'Convert to Bullet Points':
-    '<ul><li>Single-source shortest path algorithm</li><li>Requires non-negative edge weights</li><li>Maintains visited set &amp; min-priority queue</li><li>Relaxes outgoing edges on vertex extraction</li></ul>',
+    '<ul><li>Key concept 1</li><li>Key concept 2</li><li>Key concept 3</li></ul>',
   'Simplify Explanation':
-    '<p>Think of Dijkstra\'s algorithm like exploring a city map: you always visit the closest unvisited intersection next, updating the shortest known route to its neighbors as you go.</p>',
+    '<p>Simplified explanation tailored for quick study review.</p>',
 };
 
 export function NoteEditorPage() {
   const { pageId } = useParams();
   const navigate = useNavigate();
 
-  const activePage =
-    ALL_MOCK_PAGES.find((p) => p.id === pageId) || ALL_MOCK_PAGES[0];
-  const activeNotebook =
-    MOCK_NOTEBOOKS.find((nb) => nb.id === activePage.notebookId) || MOCK_NOTEBOOKS[0];
+  const [isLoading, setIsLoading] = useState(Boolean(pageId));
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState('Saved');
+  const [isRealPage, setIsRealPage] = useState(false);
+
+  const [notebookData, setNotebookData] = useState(MOCK_NOTEBOOKS[0]);
+  const [siblingPages, setSiblingPages] = useState(MOCK_NOTEBOOKS[0].pages);
+  const [currentTitle, setCurrentTitle] = useState(ALL_MOCK_PAGES[0].title);
+  const [wordCount, setWordCount] = useState(ALL_MOCK_PAGES[0].wordCount);
 
   const [showLeftPanel, setShowLeftPanel] = useState(true);
   const [showRightPanel, setShowRightPanel] = useState(true);
-  const [mobileTab, setMobileTab] = useState('editor'); // 'pages' | 'editor' | 'ai'
+  const [mobileTab, setMobileTab] = useState('editor');
 
   const [aiPrompt, setAiPrompt] = useState('');
-  const [aiPreview, setAiPreview] = useState(null); // { action: string, html: string }
-  const [aiMessages, setAiMessages] = useState([
-    {
-      id: 'init',
-      role: 'assistant',
-      text: `Ready to assist with "${activePage.title}". Choose a quick action or type a custom prompt below.`,
-    },
-  ]);
+  const [aiPreview, setAiPreview] = useState(null);
+  const [aiMessages, setAiMessages] = useState([]);
 
   const editor = useEditor({
     extensions: getTipTapExtensions('Start typing your lecture notes...'),
-    content: activePage.content,
+    content: ALL_MOCK_PAGES[0].content,
   });
 
   useEffect(() => {
-    if (editor && activePage) {
-      editor.commands.setContent(activePage.content);
-      setAiPreview(null);
-      setAiMessages([
-        {
-          id: `init-${activePage.id}`,
-          role: 'assistant',
-          text: `Ready to assist with "${activePage.title}". Choose a quick action or type a custom prompt below.`,
-        },
-      ]);
+    let active = true;
+
+    async function loadPage() {
+      if (!pageId) {
+        setIsLoading(false);
+        setIsRealPage(false);
+        return;
+      }
+
+      // Check if it's a mock demo page ID
+      const mockMatch = ALL_MOCK_PAGES.find((p) => p.id === pageId);
+      if (mockMatch) {
+        const nb = MOCK_NOTEBOOKS.find((n) => n.id === mockMatch.notebookId) || MOCK_NOTEBOOKS[0];
+        setIsRealPage(false);
+        setNotebookData(nb);
+        setSiblingPages(nb.pages);
+        setCurrentTitle(mockMatch.title);
+        setWordCount(mockMatch.wordCount);
+        editor?.commands.setContent(mockMatch.content);
+        setIsLoading(false);
+        return;
+      }
+
+      setIsLoading(true);
+      try {
+        const res = await notebookService.getPageById(pageId);
+        if (!active) return;
+
+        setIsRealPage(true);
+        if (res.notebook) setNotebookData(res.notebook);
+        setSiblingPages(res.pages || []);
+        setCurrentTitle(res.page.pageTitle);
+        setWordCount(res.page.wordCount || 0);
+        if (editor && res.page.content) {
+          editor.commands.setContent(res.page.content);
+        }
+        setAiMessages([
+          {
+            id: `init-${res.page._id}`,
+            role: 'assistant',
+            text: `Ready to assist with "${res.page.pageTitle}". Choose a quick action or type a custom prompt below.`,
+          },
+        ]);
+      } catch {
+        if (!active) return;
+        setIsRealPage(false);
+      } finally {
+        if (active) setIsLoading(false);
+      }
     }
-  }, [activePage, editor]);
+
+    loadPage();
+    return () => {
+      active = false;
+    };
+  }, [pageId, editor]);
+
+  const handleSavePage = async () => {
+    if (!editor || !isRealPage || !pageId) return;
+    setIsSaving(true);
+    setSaveStatus('Saving...');
+    try {
+      const res = await notebookService.updatePage(pageId, {
+        pageTitle: currentTitle,
+        content: editor.getJSON(),
+        createVersion: true,
+      });
+      setWordCount(res.page?.wordCount ?? wordCount);
+      setSaveStatus('Saved');
+    } catch {
+      setSaveStatus('Save failed');
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const triggerMockAi = (actionLabel) => {
     const html =
       MOCK_AI_RESPONSES[actionLabel] ||
-      `<p><strong>[${actionLabel} Preview]</strong> Enhanced academic phrasing and clearer structure for <em>${activePage.title}</em>.</p>`;
+      `<p><strong>[${actionLabel} Preview]</strong> Enhanced academic phrasing and clearer structure for <em>${currentTitle}</em>.</p>`;
 
     setAiMessages((prev) => [
       ...prev,
@@ -141,6 +205,14 @@ export function NoteEditorPage() {
     </button>
   );
 
+  if (isLoading) {
+    return (
+      <div className="flex h-full items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-[#8BD7D1]" />
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full flex-col overflow-hidden animate-fade-in">
       {/* Mobile / Tablet Panel Switcher */}
@@ -164,7 +236,7 @@ export function NoteEditorPage() {
             </button>
           ))}
         </div>
-        <Badge variant="outline">{activeNotebook.courseCode}</Badge>
+        {notebookData?.courseCode && <Badge variant="outline">{notebookData.courseCode}</Badge>}
       </div>
 
       {/* Three-Panel Workspace */}
@@ -179,37 +251,38 @@ export function NoteEditorPage() {
         >
           <div className="flex items-center justify-between border-b px-3.5 py-2.5">
             <div className="flex items-center gap-2 min-w-0">
-              <BookOpen className="h-4 w-4 text-primary shrink-0" />
-              <span className="truncate text-xs font-semibold">{activeNotebook.title}</span>
+              <BookOpen className="h-4 w-4 text-[#8BD7D1] shrink-0" />
+              <span className="truncate text-xs font-semibold">{notebookData?.title}</span>
             </div>
-            <Button variant="ghost" size="icon" className="h-7 w-7" title="New Page">
-              <Plus className="h-3.5 w-3.5" />
-            </Button>
           </div>
 
           <div className="flex-1 overflow-y-auto p-2 space-y-1">
-            {activeNotebook.pages.map((pg) => (
-              <button
-                key={pg.id}
-                type="button"
-                onClick={() => {
-                  navigate(`/editor/${pg.id}`);
-                  setMobileTab('editor');
-                }}
-                className={cn(
-                  'flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors',
-                  pg.id === activePage.id
-                    ? 'bg-accent text-accent-foreground font-medium'
-                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
-                )}
-              >
-                <FileText className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                <div className="min-w-0">
-                  <p className="truncate">{pg.title}</p>
-                  <p className="text-[10px] opacity-75 mt-0.5">{pg.updatedAt}</p>
-                </div>
-              </button>
-            ))}
+            {siblingPages.map((pg) => {
+              const id = pg._id || pg.id;
+              const title = pg.pageTitle || pg.title;
+              const isSelected = id === pageId;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    navigate(`/editor/${id}`);
+                    setMobileTab('editor');
+                  }}
+                  className={cn(
+                    'flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors',
+                    isSelected
+                      ? 'bg-[#CAEDDE]/60 text-[#414A50] dark:bg-[#414A50] dark:text-[#CAEDDE] font-medium'
+                      : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                  )}
+                >
+                  <FileText className="h-3.5 w-3.5 mt-0.5 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="truncate">{title}</p>
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </aside>
 
@@ -309,8 +382,20 @@ export function NoteEditorPage() {
 
             <div className="flex items-center gap-2">
               <span className="hidden sm:inline text-[11px] text-muted-foreground">
-                {activePage.wordCount} words · Saved
+                {wordCount} words · {saveStatus}
               </span>
+              {isRealPage && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={handleSavePage}
+                  disabled={isSaving}
+                  className="h-7 px-2.5 text-xs"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {isSaving ? 'Saving...' : 'Save'}
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="icon"
@@ -327,9 +412,13 @@ export function NoteEditorPage() {
           <div className="flex-1 overflow-y-auto px-6 py-8 md:px-12">
             <div className="mx-auto max-w-3xl">
               <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground">
-                <Badge variant="secondary">{activeNotebook.courseCode}</Badge>
-                <span>/</span>
-                <span>{activeNotebook.title}</span>
+                {notebookData?.courseCode && (
+                  <>
+                    <Badge variant="secondary">{notebookData.courseCode}</Badge>
+                    <span>/</span>
+                  </>
+                )}
+                <span>{notebookData?.title}</span>
               </div>
               <EditorContent editor={editor} />
             </div>
@@ -346,7 +435,7 @@ export function NoteEditorPage() {
         >
           <div className="flex items-center justify-between border-b px-4 py-2.5">
             <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-primary" />
+              <Sparkles className="h-4 w-4 text-[#8BD7D1]" />
               <span className="text-xs font-semibold">AI Note Assistant</span>
             </div>
             <Badge variant="default" className="text-[10px]">
@@ -365,7 +454,7 @@ export function NoteEditorPage() {
                   key={action}
                   type="button"
                   onClick={() => triggerMockAi(action)}
-                  className="rounded-md border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground/90 hover:border-primary/50 hover:bg-accent hover:text-accent-foreground transition-colors"
+                  className="rounded-md border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground/90 hover:border-[#8BD7D1] hover:bg-[#CAEDDE]/40 transition-colors"
                 >
                   {action}
                 </button>
@@ -381,7 +470,7 @@ export function NoteEditorPage() {
                 className={cn(
                   'rounded-xl px-3 py-2 text-xs leading-relaxed',
                   msg.role === 'user'
-                    ? 'ml-6 bg-primary text-primary-foreground'
+                    ? 'ml-6 bg-[#414A50] text-[#CAEDDE]'
                     : 'mr-4 border bg-card text-card-foreground'
                 )}
               >
@@ -390,9 +479,9 @@ export function NoteEditorPage() {
             ))}
 
             {aiPreview && (
-              <div className="rounded-xl border border-primary/40 bg-accent/40 p-3 space-y-2.5 animate-fade-in">
+              <div className="rounded-xl border border-[#8BD7D1] bg-[#CAEDDE]/30 dark:bg-[#414A50]/50 p-3 space-y-2.5 animate-fade-in">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-primary">
+                  <span className="text-[11px] font-semibold text-[#414A50] dark:text-[#8BD7D1]">
                     Preview: {aiPreview.action}
                   </span>
                   <button
@@ -411,7 +500,7 @@ export function NoteEditorPage() {
                 <div className="flex items-center gap-1.5">
                   <Button
                     size="sm"
-                    className="h-7 flex-1 text-xs"
+                    className="h-7 flex-1 text-xs bg-[#414A50] text-[#CAEDDE]"
                     onClick={() => applyPreview('replace')}
                   >
                     <Check className="h-3 w-3" />
@@ -438,7 +527,7 @@ export function NoteEditorPage() {
               placeholder="Ask AI to edit or explain..."
               className="h-8 text-xs"
             />
-            <Button type="submit" size="icon" className="h-8 w-8 shrink-0" aria-label="Send AI prompt">
+            <Button type="submit" size="icon" className="h-8 w-8 shrink-0 bg-[#414A50] text-[#CAEDDE]" aria-label="Send AI prompt">
               <Send className="h-3.5 w-3.5" />
             </Button>
           </form>

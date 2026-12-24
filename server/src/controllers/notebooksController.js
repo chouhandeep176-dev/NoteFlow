@@ -1,8 +1,136 @@
-export const getNotebooksPlaceholder = (req, res) => {
-  res.status(200).json({
+import { z } from 'zod';
+import { Notebook, Note, NotePage } from '../models/index.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+import {
+  createNoteWithInitialPage,
+  listUserNotebooksPaginated,
+} from '../services/noteService.js';
+import {
+  generateAiTipTapDoc,
+  getTemplateTipTapDoc,
+} from '../services/aiNoteGenerator.js';
+
+const createNotebookSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(2, 'Notebook title must be at least 2 characters')
+      .max(120, 'Notebook title must be under 120 characters'),
+    courseCode: z.string().trim().max(30).optional().default(''),
+    description: z.string().trim().max(500).optional().default(''),
+    color: z.string().trim().max(30).optional().default('#8BD7D1'),
+    mode: z.enum(['blank', 'template', 'ai']).default('blank'),
+    noteTitle: z.string().trim().max(200).optional(),
+    templateId: z.string().trim().optional(),
+    aiPrompt: z.string().trim().max(2000).optional(),
+  })
+  .refine(
+    (data) => data.mode !== 'ai' || (data.aiPrompt && data.aiPrompt.length >= 3),
+    {
+      message: 'Please enter a topic or prompt for AI note generation.',
+      path: ['aiPrompt'],
+    }
+  );
+
+export const listNotebooks = asyncHandler(async (req, res) => {
+  const result = await listUserNotebooksPaginated(req.user._id, req.query);
+  return res.status(200).json({
     success: true,
-    message: 'Notebooks endpoint (protected)',
-    userId: req.user._id.toString(),
-    data: [],
+    ...result,
   });
-};
+});
+
+export const getNotebookById = asyncHandler(async (req, res) => {
+  const notebook = await Notebook.findOne({
+    _id: req.params.id,
+    userId: req.user._id,
+    isDeleted: false,
+  }).lean();
+
+  if (!notebook) {
+    return res.status(404).json({
+      success: false,
+      message: 'Notebook not found.',
+    });
+  }
+
+  const notes = await Note.find({
+    notebookId: notebook._id,
+    userId: req.user._id,
+    isDeleted: false,
+  })
+    .sort({ isPinned: -1, updatedAt: -1 })
+    .populate({
+      path: 'pages.pageId',
+      select: 'pageId pageTitle wordCount pageOrder updatedAt',
+    })
+    .lean();
+
+  return res.status(200).json({
+    success: true,
+    notebook,
+    notes,
+  });
+});
+
+export const createNotebook = asyncHandler(async (req, res) => {
+  const parsed = createNotebookSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: parsed.error.issues[0]?.message || 'Invalid notebook details.',
+    });
+  }
+
+  const {
+    title,
+    courseCode,
+    description,
+    color,
+    mode,
+    noteTitle,
+    templateId,
+    aiPrompt,
+  } = parsed.data;
+
+  const notebook = await Notebook.create({
+    userId: req.user._id,
+    title,
+    courseCode,
+    description,
+    color,
+  });
+
+  let initialContent;
+  let resolvedNoteTitle = noteTitle || `${title} — Notes`;
+  let resolvedPageTitle = 'Page 1';
+
+  if (mode === 'template') {
+    initialContent = getTemplateTipTapDoc(templateId, title);
+    resolvedPageTitle = 'Template Page';
+  } else if (mode === 'ai') {
+    initialContent = await generateAiTipTapDoc({
+      notebookTitle: title,
+      prompt: aiPrompt,
+    });
+    resolvedNoteTitle = noteTitle || `${title} — AI Study Guide`;
+    resolvedPageTitle = 'AI Generated Notes';
+  }
+
+  const { note, page } = await createNoteWithInitialPage({
+    userId: req.user._id,
+    notebookId: notebook._id,
+    noteTitle: resolvedNoteTitle,
+    pageTitle: resolvedPageTitle,
+    content: initialContent,
+  });
+
+  return res.status(201).json({
+    success: true,
+    message: 'Notebook created successfully.',
+    notebook,
+    note,
+    page,
+  });
+});

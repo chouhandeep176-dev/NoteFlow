@@ -1,24 +1,40 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, FilePlus2, LayoutTemplate, Sparkles, Wand2 } from 'lucide-react';
+import {
+  ArrowRight,
+  FilePlus2,
+  LayoutTemplate,
+  Loader2,
+  Sparkles,
+  Wand2,
+} from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { MOCK_NOTEBOOKS, NOTE_TEMPLATES } from '@/data/mockNotes';
+import { NOTE_TEMPLATES } from '@/data/mockNotes';
+import { notebookService } from '@/services/notebookService';
+import { useNotebookStore } from '@/store/useNotebookStore';
 import { cn } from '@/lib/utils';
 
 export function NewNotePage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
+  const addNotebook = useNotebookStore((s) => s.addNotebook);
 
-  const initialMode = searchParams.get('mode') || 'blank';
-  const [mode, setMode] = useState(initialMode);
-  const [selectedNotebook, setSelectedNotebook] = useState(MOCK_NOTEBOOKS[0].id);
+  const initialMode = searchParams.get('mode');
+  const [mode, setMode] = useState(
+    initialMode === 'template' || initialMode === 'ai' ? initialMode : 'blank'
+  );
+  const [notebookTitle, setNotebookTitle] = useState('');
+  const [courseCode, setCourseCode] = useState('');
   const [selectedTemplate, setSelectedTemplate] = useState(NOTE_TEMPLATES[0].id);
-  const [title, setTitle] = useState('');
   const [aiPrompt, setAiPrompt] = useState('');
+
+  const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState('');
+  const [isCreating, setIsCreating] = useState(false);
 
   useEffect(() => {
     const m = searchParams.get('mode');
@@ -29,7 +45,55 @@ export function NewNotePage() {
 
   const handleModeChange = (nextMode) => {
     setMode(nextMode);
+    setErrors({});
+    setServerError('');
     setSearchParams({ mode: nextMode });
+  };
+
+  const validate = () => {
+    const nextErrors = {};
+    if (notebookTitle.trim().length < 2) {
+      nextErrors.notebookTitle = 'Notebook title must be at least 2 characters.';
+    }
+    if (mode === 'ai' && aiPrompt.trim().length < 3) {
+      nextErrors.aiPrompt = 'Please enter a topic or prompt for AI note creation.';
+    }
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleCreateNotebook = async (e) => {
+    e.preventDefault();
+    setServerError('');
+    if (!validate()) return;
+
+    setIsCreating(true);
+    try {
+      const payload = {
+        title: notebookTitle.trim(),
+        courseCode: courseCode.trim(),
+        mode,
+        ...(mode === 'template' ? { templateId: selectedTemplate } : {}),
+        ...(mode === 'ai' ? { aiPrompt: aiPrompt.trim() } : {}),
+      };
+
+      const res = await notebookService.createNotebook(payload);
+      if (res.notebook) {
+        addNotebook(res.notebook);
+      }
+
+      if (res.page?._id) {
+        navigate(`/editor/${res.page._id}`);
+      } else if (res.notebook?._id) {
+        navigate(`/notebooks/${res.notebook._id}`);
+      }
+    } catch (err) {
+      setServerError(
+        err.response?.data?.message || 'Unable to create notebook. Please try again.'
+      );
+    } finally {
+      setIsCreating(false);
+    }
   };
 
   return (
@@ -37,7 +101,7 @@ export function NewNotePage() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Create a New Note</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Choose how you want to start your next study page.
+          Create a notebook and initialize its first note page.
         </p>
       </div>
 
@@ -70,6 +134,7 @@ export function NewNotePage() {
               <button
                 key={item.id}
                 type="button"
+                disabled={isCreating}
                 onClick={() => handleModeChange(item.id)}
                 className={cn(
                   'flex items-start gap-3 rounded-xl border p-4 text-left transition-all',
@@ -98,121 +163,152 @@ export function NewNotePage() {
         </div>
       </div>
 
-      {/* Creation Form */}
+      {/* Notebook Creation Form */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
-            {mode === 'blank' && 'Blank Note Details'}
-            {mode === 'template' && 'Create using a template'}
-            {mode === 'ai' && 'Make with AI'}
+            {mode === 'blank' && 'New Notebook — Blank Note'}
+            {mode === 'template' && 'New Notebook — Create using a template'}
+            {mode === 'ai' && 'New Notebook — Make with AI'}
           </CardTitle>
           <CardDescription>
-            Destination notebook and initial setup for your note.
+            Enter a notebook title and configure how your first page will be initialized.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-5">
-          {/* Notebook Picker */}
-          <div className="space-y-2">
-            <label className="text-xs font-medium text-muted-foreground">
-              Target Notebook
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {MOCK_NOTEBOOKS.map((nb) => (
-                <button
-                  key={nb.id}
-                  type="button"
-                  onClick={() => setSelectedNotebook(nb.id)}
-                  className={cn(
-                    'inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
-                    selectedNotebook === nb.id
-                      ? 'border-[#8BD7D1] bg-[#CAEDDE]/50 text-[#414A50] dark:bg-[#414A50] dark:text-[#CAEDDE]'
-                      : 'bg-background text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  <span className={`h-2 w-2 rounded-full ${nb.color}`} />
-                  {nb.courseCode} — {nb.title}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {mode === 'blank' && (
-            <div className="space-y-2">
-              <label className="text-xs font-medium text-muted-foreground">
-                Note Title
-              </label>
-              <Input
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="e.g., Week 6 Lecture — Graph Traversals"
-              />
-            </div>
-          )}
-
-          {mode === 'ai' && (
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <label className="text-xs font-medium text-muted-foreground">
-                  What would you like to study or outline?
-                </label>
-                <Textarea
-                  value={aiPrompt}
-                  onChange={(e) => setAiPrompt(e.target.value)}
-                  placeholder="e.g., Create comprehensive lecture notes on Dijkstra's algorithm with time complexity, edge cases, and a step-by-step example..."
-                  className="min-h-[110px]"
-                />
+        <CardContent>
+          <form onSubmit={handleCreateNotebook} className="space-y-5">
+            {serverError && (
+              <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+                {serverError}
               </div>
-              <div className="flex flex-wrap gap-2">
-                {['Lecture Outline', 'Exam Cheat Sheet', 'Flashcard Q&A', 'Concept Breakdown'].map(
-                  (preset) => (
-                    <Badge
-                      key={preset}
-                      variant="secondary"
-                      className="cursor-pointer hover:bg-[#8BD7D1]/30"
-                      onClick={() => setAiPrompt(`Create a ${preset.toLowerCase()} for: `)}
-                    >
-                      <Sparkles className="h-3 w-3 mr-1" />
-                      {preset}
-                    </Badge>
-                  )
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <div className="space-y-1.5 sm:col-span-2">
+                <label className="text-xs font-medium text-muted-foreground">
+                  Notebook Title <span className="text-destructive">*</span>
+                </label>
+                <Input
+                  value={notebookTitle}
+                  onChange={(e) => {
+                    setNotebookTitle(e.target.value);
+                    if (errors.notebookTitle) {
+                      setErrors((prev) => ({ ...prev, notebookTitle: undefined }));
+                    }
+                  }}
+                  placeholder="e.g., Algorithms & Data Structures"
+                  disabled={isCreating}
+                />
+                {errors.notebookTitle && (
+                  <p className="text-xs text-destructive">{errors.notebookTitle}</p>
                 )}
               </div>
-            </div>
-          )}
 
-          {mode === 'template' && (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {NOTE_TEMPLATES.map((tpl) => (
-                <button
-                  key={tpl.id}
-                  type="button"
-                  onClick={() => setSelectedTemplate(tpl.id)}
-                  className={cn(
-                    'rounded-xl border p-4 text-left transition-all',
-                    selectedTemplate === tpl.id
-                      ? 'border-[#8BD7D1] bg-[#CAEDDE]/40 dark:bg-[#414A50] shadow-sm'
-                      : 'hover:bg-secondary/50'
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  Course Code <span className="opacity-70">(optional)</span>
+                </label>
+                <Input
+                  value={courseCode}
+                  onChange={(e) => setCourseCode(e.target.value)}
+                  placeholder="e.g., CS 301"
+                  disabled={isCreating}
+                />
+              </div>
+            </div>
+
+            {mode === 'template' && (
+              <div className="space-y-2">
+                <label className="text-xs font-medium text-muted-foreground">
+                  Select a Study Template
+                </label>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {NOTE_TEMPLATES.map((tpl) => (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      disabled={isCreating}
+                      onClick={() => setSelectedTemplate(tpl.id)}
+                      className={cn(
+                        'rounded-xl border p-4 text-left transition-all',
+                        selectedTemplate === tpl.id
+                          ? 'border-[#8BD7D1] bg-[#CAEDDE]/40 dark:bg-[#414A50] shadow-sm'
+                          : 'hover:bg-secondary/50'
+                      )}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-semibold">{tpl.title}</span>
+                        <Badge variant="outline">{tpl.category}</Badge>
+                      </div>
+                      <p className="mt-1.5 text-xs text-muted-foreground">
+                        {tpl.description}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {mode === 'ai' && (
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-muted-foreground">
+                    Topic or AI Prompt <span className="text-destructive">*</span>
+                  </label>
+                  <Textarea
+                    value={aiPrompt}
+                    onChange={(e) => {
+                      setAiPrompt(e.target.value);
+                      if (errors.aiPrompt) {
+                        setErrors((prev) => ({ ...prev, aiPrompt: undefined }));
+                      }
+                    }}
+                    placeholder="e.g., Create comprehensive lecture notes on Dijkstra's algorithm with time complexity, edge cases, and a step-by-step example..."
+                    className="min-h-[110px]"
+                    disabled={isCreating}
+                  />
+                  {errors.aiPrompt && (
+                    <p className="text-xs text-destructive">{errors.aiPrompt}</p>
                   )}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold">{tpl.title}</span>
-                    <Badge variant="outline">{tpl.category}</Badge>
-                  </div>
-                  <p className="mt-1.5 text-xs text-muted-foreground">{tpl.description}</p>
-                </button>
-              ))}
-            </div>
-          )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {['Lecture Outline', 'Exam Cheat Sheet', 'Flashcard Q&A', 'Concept Breakdown'].map(
+                    (preset) => (
+                      <Badge
+                        key={preset}
+                        variant="secondary"
+                        className="cursor-pointer hover:bg-[#8BD7D1]/30"
+                        onClick={() => setAiPrompt(`Create a ${preset.toLowerCase()} for: `)}
+                      >
+                        <Sparkles className="h-3 w-3 mr-1" />
+                        {preset}
+                      </Badge>
+                    )
+                  )}
+                </div>
+              </div>
+            )}
 
-          <div className="flex justify-end pt-2">
-            <Button
-              onClick={() => navigate('/editor/pg-dijkstra')}
-              className="bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
-            >
-              {mode === 'ai' ? 'Generate & Open Editor' : 'Open in Editor'}
-              <ArrowRight className="h-4 w-4" />
-            </Button>
-          </div>
+            <div className="flex justify-end pt-2">
+              <Button
+                type="submit"
+                disabled={isCreating}
+                className="bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
+              >
+                {isCreating ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    {mode === 'ai' ? 'Generating & Creating Notebook...' : 'Creating Notebook...'}
+                  </>
+                ) : (
+                  <>
+                    Create Notebook
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </Button>
+            </div>
+          </form>
         </CardContent>
       </Card>
     </div>

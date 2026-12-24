@@ -1,4 +1,7 @@
 import User from '../models/User.js';
+import Profile from '../models/Profile.js';
+import OAuthAccount from '../models/OAuthAccount.js';
+import UserSession from '../models/UserSession.js';
 import { env } from '../config/env.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import {
@@ -217,6 +220,7 @@ export const oauthCallback = asyncHandler(async (req, res) => {
       email: profile.email,
       avatarUrl: profile.avatarUrl,
       isEmailVerified: profile.verified,
+      authProviders: [provider],
       oauthProviders: {
         [provider]: { id: profile.providerId },
       },
@@ -224,15 +228,55 @@ export const oauthCallback = asyncHandler(async (req, res) => {
   } else {
     user.oauthProviders = user.oauthProviders || {};
     user.oauthProviders[provider] = { id: profile.providerId };
+    if (Array.isArray(user.authProviders) && !user.authProviders.includes(provider)) {
+      user.authProviders.push(provider);
+    }
     if (!user.avatarUrl && profile.avatarUrl) user.avatarUrl = profile.avatarUrl;
     if (profile.verified) user.isEmailVerified = true;
   }
 
   const accessToken = signAccessToken(user._id.toString());
   const refreshToken = signRefreshToken(user._id.toString(), true);
-  user.refreshTokenHash = hashToken(refreshToken);
+  const refreshHash = hashToken(refreshToken);
+  user.refreshTokenHash = refreshHash;
   user.lastLoginAt = new Date();
   await user.save();
+
+  await Promise.all([
+    Profile.findOneAndUpdate(
+      { userId: user._id },
+      {
+        $setOnInsert: {
+          userId: user._id,
+          displayName: user.name,
+          avatar: user.avatarUrl,
+          major: user.major,
+        },
+      },
+      { upsert: true, new: true }
+    ),
+    OAuthAccount.findOneAndUpdate(
+      { provider, providerUserId: profile.providerId },
+      {
+        $set: {
+          userId: user._id,
+          providerEmail: profile.email,
+          profileSnapshot: { name: profile.name, avatarUrl: profile.avatarUrl },
+          lastUsedAt: new Date(),
+        },
+        $setOnInsert: { connectedAt: new Date() },
+      },
+      { upsert: true, new: true }
+    ),
+    UserSession.create({
+      userId: user._id,
+      refreshTokenHash: refreshHash,
+      rememberMe: true,
+      userAgent: req.get('user-agent') || '',
+      ipAddress: req.ip || '',
+      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+    }),
+  ]);
 
   setAuthCookies(res, { accessToken, refreshToken, rememberMe: true });
 

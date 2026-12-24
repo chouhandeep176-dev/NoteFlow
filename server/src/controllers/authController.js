@@ -1,6 +1,8 @@
 import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import User from '../models/User.js';
+import Profile from '../models/Profile.js';
+import UserSession from '../models/UserSession.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   clearAuthCookies,
@@ -58,13 +60,26 @@ const verifyEmailSchema = z.object({
   token: z.string().min(1, 'Verification token is required'),
 });
 
-async function issueUserSession(res, user, rememberMe = false) {
+async function issueUserSession(req, res, user, rememberMe = false) {
   const accessToken = signAccessToken(user._id.toString());
   const refreshToken = signRefreshToken(user._id.toString(), rememberMe);
+  const refreshHash = hashToken(refreshToken);
+  const expiresAt = new Date(
+    Date.now() + (rememberMe ? 30 : 1) * 24 * 60 * 60 * 1000
+  );
 
-  user.refreshTokenHash = hashToken(refreshToken);
+  user.refreshTokenHash = refreshHash;
   user.lastLoginAt = new Date();
   await user.save();
+
+  await UserSession.create({
+    userId: user._id,
+    refreshTokenHash: refreshHash,
+    rememberMe,
+    userAgent: req.get('user-agent') || '',
+    ipAddress: req.ip || '',
+    expiresAt,
+  });
 
   setAuthCookies(res, { accessToken, refreshToken, rememberMe });
 }
@@ -109,13 +124,21 @@ export const register = asyncHandler(async (req, res) => {
     email,
     passwordHash,
     major: major || 'Student',
+    authProviders: ['local'],
     isEmailVerified: false,
     emailVerificationTokenHash: hashToken(rawVerifyToken),
     emailVerificationExpires: new Date(Date.now() + 24 * 60 * 60 * 1000),
   });
 
+  await Profile.create({
+    userId: user._id,
+    displayName: user.name,
+    major: user.major,
+    avatar: user.avatarUrl,
+  });
+
   await sendVerificationEmail({ to: user.email, name: user.name, token: rawVerifyToken });
-  await issueUserSession(res, user, false);
+  await issueUserSession(req, res, user, false);
 
   return res.status(201).json({
     success: true,
@@ -158,7 +181,7 @@ export const login = asyncHandler(async (req, res) => {
     });
   }
 
-  await issueUserSession(res, user, rememberMe);
+  await issueUserSession(req, res, user, rememberMe);
 
   return res.status(200).json({
     success: true,
@@ -172,8 +195,15 @@ export const logout = asyncHandler(async (req, res) => {
   if (refreshToken) {
     try {
       const decoded = verifyRefreshToken(refreshToken);
+      const tokenHash = hashToken(refreshToken);
       if (decoded?.sub) {
-        await User.findByIdAndUpdate(decoded.sub, { refreshTokenHash: null });
+        await Promise.all([
+          User.findByIdAndUpdate(decoded.sub, { refreshTokenHash: null }),
+          UserSession.updateMany(
+            { userId: decoded.sub, refreshTokenHash: tokenHash, isRevoked: false },
+            { $set: { isRevoked: true, revokedAt: new Date(), revokedReason: 'logout' } }
+          ),
+        ]);
       }
     } catch {
       // Ignore invalid token on logout
@@ -207,8 +237,9 @@ export const refreshSession = asyncHandler(async (req, res) => {
     });
   }
 
+  const oldHash = hashToken(refreshToken);
   const user = await User.findById(decoded.sub).select('+refreshTokenHash');
-  if (!user || !user.refreshTokenHash || user.refreshTokenHash !== hashToken(refreshToken)) {
+  if (!user || !user.refreshTokenHash || user.refreshTokenHash !== oldHash) {
     clearAuthCookies(res);
     return res.status(401).json({
       success: false,
@@ -216,7 +247,12 @@ export const refreshSession = asyncHandler(async (req, res) => {
     });
   }
 
-  await issueUserSession(res, user, Boolean(decoded.rememberMe));
+  await UserSession.updateMany(
+    { userId: user._id, refreshTokenHash: oldHash, isRevoked: false },
+    { $set: { isRevoked: true, revokedAt: new Date(), revokedReason: 'rotated' } }
+  );
+
+  await issueUserSession(req, res, user, Boolean(decoded.rememberMe));
 
   return res.status(200).json({
     success: true,
@@ -340,6 +376,11 @@ export const resetPassword = asyncHandler(async (req, res) => {
   user.passwordResetExpires = null;
   user.refreshTokenHash = null;
   await user.save();
+
+  await UserSession.updateMany(
+    { userId: user._id, isRevoked: false },
+    { $set: { isRevoked: true, revokedAt: new Date(), revokedReason: 'password_reset' } }
+  );
 
   clearAuthCookies(res);
 
