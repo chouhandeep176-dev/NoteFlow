@@ -1,18 +1,14 @@
 import { useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import {
-  BookOpen,
   ChevronDown,
   ChevronRight,
-  FilePlus2,
   FileText,
   FolderOpen,
   LayoutDashboard,
-  LayoutTemplate,
   Plus,
   Sparkles,
   User,
-  Wand2,
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -21,12 +17,9 @@ import { useAppStore } from '@/store/useAppStore';
 import { useAuthStore } from '@/store/useAuthStore';
 
 export function Sidebar() {
-  const location = useLocation();
-  const navigate = useNavigate();
   const { isSidebarCollapsed, isMobileSidebarOpen, setMobileSidebarOpen } = useAppStore();
   const user = useAuthStore((s) => s.user);
 
-  const [newNoteOpen, setNewNoteOpen] = useState(true);
   const [allNotesOpen, setAllNotesOpen] = useState(true);
   const [expandedNotebooks, setExpandedNotebooks] = useState({ 'nb-cs301': true });
 
@@ -49,7 +42,7 @@ export function Sidebar() {
 
     return (
       <div className="flex h-full flex-col bg-card border-r border-border/80">
-        {/* Brand Header */}
+        {/* Brand Header (only place NoteFlow appears) */}
         <div
           className={cn(
             'flex h-14 items-center border-b px-3.5',
@@ -64,7 +57,11 @@ export function Sidebar() {
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#414A50] text-[#8BD7D1] shadow-sm">
               <Sparkles className="h-4 w-4" />
             </div>
-            {!collapsed && <span className="text-base text-[#414A50] dark:text-[#CAEDDE]">NoteFlow</span>}
+            {!collapsed && (
+              <span className="text-base text-[#414A50] dark:text-[#CAEDDE]">
+                NoteFlow
+              </span>
+            )}
           </Link>
           {isMobile && (
             <button
@@ -78,86 +75,38 @@ export function Sidebar() {
         </div>
 
         {/* Scrollable Navigation */}
-        <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-4">
+        <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-2.5">
           {/* Dashboard */}
-          <div>
-            <NavLink to="/" end onClick={closeMobile} className={navLinkClass}>
-              <LayoutDashboard className="h-4 w-4 shrink-0" />
-              {!collapsed && <span>Dashboard</span>}
-            </NavLink>
-          </div>
+          <NavLink to="/" end onClick={closeMobile} className={navLinkClass}>
+            <LayoutDashboard className="h-4 w-4 shrink-0" />
+            {!collapsed && <span>Dashboard</span>}
+          </NavLink>
 
-          {/* New Note (Expandable) */}
-          <div className="space-y-1">
-            <button
-              type="button"
-              onClick={() => {
-                if (collapsed) {
-                  navigate('/new?mode=blank');
-                } else {
-                  setNewNoteOpen((prev) => !prev);
-                }
-              }}
-              className={cn(
-                'flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
-                location.pathname === '/new'
+          {/* New Note (direct link to /new modal/box view) */}
+          <NavLink
+            to="/new"
+            onClick={closeMobile}
+            className={({ isActive }) =>
+              cn(
+                'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
+                isActive
                   ? 'bg-[#414A50] text-[#CAEDDE] shadow-sm'
                   : 'bg-[#CAEDDE]/60 text-[#414A50] hover:bg-[#CAEDDE] dark:bg-[#414A50] dark:text-[#CAEDDE] dark:hover:bg-[#414A50]/80'
-              )}
-              title="New Note"
-            >
-              <span className="flex items-center gap-2.5">
-                <Plus className="h-4 w-4 shrink-0" />
-                {!collapsed && <span>New Note</span>}
-              </span>
-              {!collapsed &&
-                (newNoteOpen ? (
-                  <ChevronDown className="h-3.5 w-3.5 opacity-80" />
-                ) : (
-                  <ChevronRight className="h-3.5 w-3.5 opacity-80" />
-                ))}
-            </button>
-
-            {!collapsed && newNoteOpen && (
-              <div className="ml-3 space-y-0.5 border-l border-border pl-2.5 pt-1 animate-fade-in">
-                <Link
-                  to="/new?mode=blank"
-                  onClick={closeMobile}
-                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
-                >
-                  <FilePlus2 className="h-3.5 w-3.5" />
-                  <span>Blank Note</span>
-                </Link>
-                <Link
-                  to="/new?mode=ai"
-                  onClick={closeMobile}
-                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
-                >
-                  <Wand2 className="h-3.5 w-3.5 text-primary" />
-                  <span>Start with AI</span>
-                </Link>
-                <Link
-                  to="/new?mode=template"
-                  onClick={closeMobile}
-                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
-                >
-                  <LayoutTemplate className="h-3.5 w-3.5" />
-                  <span>Use a Template</span>
-                </Link>
-              </div>
-            )}
-          </div>
+              )
+            }
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            {!collapsed && <span>New Note</span>}
+          </NavLink>
 
           {/* AI Assistance */}
-          <div>
-            <NavLink to="/ai-assistance" onClick={closeMobile} className={navLinkClass}>
-              <Sparkles className="h-4 w-4 shrink-0 text-primary" />
-              {!collapsed && <span>AI Assistance</span>}
-            </NavLink>
-          </div>
+          <NavLink to="/ai-assistance" onClick={closeMobile} className={navLinkClass}>
+            <Sparkles className="h-4 w-4 shrink-0 text-[#8BD7D1]" />
+            {!collapsed && <span>AI Assistance</span>}
+          </NavLink>
 
           {/* All Notes (Expandable Notebooks & Pages) */}
-          <div className="space-y-1">
+          <div className="space-y-1 pt-1">
             <div className="flex items-center justify-between">
               <NavLink
                 to="/notes"
@@ -166,8 +115,8 @@ export function Sidebar() {
                   cn(
                     'flex flex-1 items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
                     isActive
-                      ? 'bg-accent text-accent-foreground'
-                      : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                      ? 'bg-[#8BD7D1]/35 text-[#414A50] dark:bg-[#8BD7D1]/20 dark:text-[#CAEDDE]'
+                      : 'text-[#85A6B1] hover:bg-[#CAEDDE]/40 hover:text-[#414A50] dark:hover:bg-[#414A50] dark:hover:text-[#CAEDDE]'
                   )
                 }
               >

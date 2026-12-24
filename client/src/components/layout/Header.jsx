@@ -1,30 +1,27 @@
 import { useState, useRef, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
 import {
   Archive,
   BookOpen,
   FileText,
-  RotateCcw,
+  Menu,
   Search,
-  Sparkles,
   Trash2,
   User,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import {
-  ALL_MOCK_PAGES,
-  MOCK_ARCHIVE_ITEMS,
-  MOCK_NOTEBOOKS,
-  MOCK_TRASH_ITEMS,
-} from '@/data/mockNotes';
+import { cn } from '@/lib/utils';
+import { useAppStore } from '@/store/useAppStore';
+import { ALL_MOCK_PAGES, MOCK_NOTEBOOKS } from '@/data/mockNotes';
 
 export function Header() {
   const navigate = useNavigate();
+  const setMobileSidebarOpen = useAppStore((s) => s.setMobileSidebarOpen);
+
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
-  const [openPopover, setOpenPopover] = useState(null); // 'trash' | 'archive' | null
 
   const headerRef = useRef(null);
 
@@ -32,7 +29,6 @@ export function Header() {
     const handleClickOutside = (e) => {
       if (headerRef.current && !headerRef.current.contains(e.target)) {
         setSearchFocused(false);
-        setOpenPopover(null);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -60,27 +56,24 @@ export function Header() {
       ref={headerRef}
       className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-[#85A6B1]/30 bg-background/95 px-4 backdrop-blur-md lg:px-6"
     >
-      {/* 1. App Name: NoteFlow */}
-      <Link
-        to="/"
-        className="flex shrink-0 items-center gap-2.5 font-semibold tracking-tight text-[#414A50] dark:text-[#CAEDDE]"
+      {/* Mobile Sidebar Trigger */}
+      <Button
+        variant="ghost"
+        size="icon"
+        className="md:hidden shrink-0 text-[#85A6B1]"
+        onClick={() => setMobileSidebarOpen(true)}
+        aria-label="Open navigation"
       >
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#414A50] text-[#8BD7D1] shadow-sm">
-          <Sparkles className="h-4 w-4" />
-        </div>
-        <span className="text-base font-bold">NoteFlow</span>
-      </Link>
+        <Menu className="h-5 w-5" />
+      </Button>
 
-      {/* 2. Global Search Bar */}
+      {/* Global Search Bar */}
       <div className="relative flex-1 max-w-xl">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#85A6B1]" />
         <Input
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          onFocus={() => {
-            setSearchFocused(true);
-            setOpenPopover(null);
-          }}
+          onFocus={() => setSearchFocused(true)}
           placeholder="Search notebooks, pages, or note content..."
           className="pl-9 pr-14 bg-[#CAEDDE]/30 dark:bg-[#414A50]/40 border-[#85A6B1]/30 text-[#414A50] dark:text-[#CAEDDE] placeholder:text-[#85A6B1] focus:bg-background focus:border-[#8BD7D1]"
         />
@@ -156,33 +149,40 @@ export function Header() {
         )}
       </div>
 
-      {/* 3. Trash, 4. Archive, 5. Circular Profile */}
-      <div className="relative flex shrink-0 items-center gap-1.5">
-        {/* Trash Icon */}
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setOpenPopover(openPopover === 'trash' ? null : 'trash')}
+      {/* Right Actions: Trash Tab, Archive Tab, Circular Profile */}
+      <div className="flex shrink-0 items-center gap-1.5">
+        <NavLink
+          to="/trash"
           aria-label="Trash"
           title="Trash"
-          className="text-[#85A6B1] hover:bg-[#CAEDDE]/50 hover:text-[#414A50] dark:hover:bg-[#414A50] dark:hover:text-[#8BD7D1]"
+          className={({ isActive }) =>
+            cn(
+              'inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors',
+              isActive
+                ? 'bg-[#8BD7D1]/30 text-[#414A50] dark:text-[#8BD7D1]'
+                : 'text-[#85A6B1] hover:bg-[#CAEDDE]/50 hover:text-[#414A50] dark:hover:bg-[#414A50] dark:hover:text-[#8BD7D1]'
+            )
+          }
         >
           <Trash2 className="h-4 w-4" />
-        </Button>
+        </NavLink>
 
-        {/* Archive Icon */}
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setOpenPopover(openPopover === 'archive' ? null : 'archive')}
+        <NavLink
+          to="/archive"
           aria-label="Archive"
           title="Archive"
-          className="text-[#85A6B1] hover:bg-[#CAEDDE]/50 hover:text-[#414A50] dark:hover:bg-[#414A50] dark:hover:text-[#8BD7D1]"
+          className={({ isActive }) =>
+            cn(
+              'inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors',
+              isActive
+                ? 'bg-[#8BD7D1]/30 text-[#414A50] dark:text-[#8BD7D1]'
+                : 'text-[#85A6B1] hover:bg-[#CAEDDE]/50 hover:text-[#414A50] dark:hover:bg-[#414A50] dark:hover:text-[#8BD7D1]'
+            )
+          }
         >
           <Archive className="h-4 w-4" />
-        </Button>
+        </NavLink>
 
-        {/* Circular Profile Icon -> /profile */}
         <Link
           to="/profile"
           aria-label="Profile"
@@ -191,68 +191,6 @@ export function Header() {
         >
           <User className="h-4 w-4" />
         </Link>
-
-        {/* Trash Popover */}
-        {openPopover === 'trash' && (
-          <div className="absolute right-0 top-12 z-40 w-80 rounded-xl border border-[#85A6B1]/40 bg-popover p-3 shadow-lg animate-fade-in">
-            <div className="flex items-center justify-between pb-2 border-b border-[#85A6B1]/25">
-              <span className="text-sm font-semibold text-[#414A50] dark:text-[#CAEDDE]">
-                Trash
-              </span>
-              <Badge variant="secondary">{MOCK_TRASH_ITEMS.length} items</Badge>
-            </div>
-            <div className="mt-2 space-y-1.5">
-              {MOCK_TRASH_ITEMS.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between rounded-lg p-2 hover:bg-[#CAEDDE]/40 dark:hover:bg-[#414A50] transition-colors"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium">{item.title}</p>
-                    <p className="text-[11px] text-[#85A6B1]">
-                      {item.type} · {item.notebook} · {item.deletedAt}
-                    </p>
-                  </div>
-                  <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">
-                    <RotateCcw className="h-3 w-3 mr-1" />
-                    Restore
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Archive Popover */}
-        {openPopover === 'archive' && (
-          <div className="absolute right-0 top-12 z-40 w-80 rounded-xl border border-[#85A6B1]/40 bg-popover p-3 shadow-lg animate-fade-in">
-            <div className="flex items-center justify-between pb-2 border-b border-[#85A6B1]/25">
-              <span className="text-sm font-semibold text-[#414A50] dark:text-[#CAEDDE]">
-                Archive
-              </span>
-              <Badge variant="secondary">{MOCK_ARCHIVE_ITEMS.length} items</Badge>
-            </div>
-            <div className="mt-2 space-y-1.5">
-              {MOCK_ARCHIVE_ITEMS.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex items-center justify-between rounded-lg p-2 hover:bg-[#CAEDDE]/40 dark:hover:bg-[#414A50] transition-colors"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium">{item.title}</p>
-                    <p className="text-[11px] text-[#85A6B1]">
-                      {item.type} · {item.notebook} · {item.archivedAt}
-                    </p>
-                  </div>
-                  <Button variant="ghost" size="sm" className="h-7 px-2 text-xs">
-                    <RotateCcw className="h-3 w-3 mr-1" />
-                    Unarchive
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </header>
   );

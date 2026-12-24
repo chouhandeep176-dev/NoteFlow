@@ -9,6 +9,8 @@ import { NewNotePage } from '@/pages/NewNotePage';
 import { AiAssistancePage } from '@/pages/AiAssistancePage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { NoteEditorPage } from '@/pages/NoteEditorPage';
+import { TrashPage } from '@/pages/TrashPage';
+import { ArchivePage } from '@/pages/ArchivePage';
 import { LoginPage } from '@/pages/auth/LoginPage';
 import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
@@ -48,6 +50,8 @@ export function App() {
             <Route path="/ai-assistance" element={<AiAssistancePage />} />
             <Route path="/editor" element={<NoteEditorPage />} />
             <Route path="/editor/:pageId" element={<NoteEditorPage />} />
+            <Route path="/trash" element={<TrashPage />} />
+            <Route path="/archive" element={<ArchivePage />} />
             <Route path="/profile" element={<ProfilePage />} />
           </Route>
         </Route>

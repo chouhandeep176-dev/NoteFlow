@@ -41,42 +41,61 @@ export function NewNotePage() {
         </p>
       </div>
 
-      {/* Mode Selector */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        {[
-          { id: 'blank', label: 'Blank Note', desc: 'Clean rich-text canvas', icon: FilePlus2 },
-          { id: 'ai', label: 'Start with AI', desc: 'Generate from topic or syllabus', icon: Wand2 },
-          { id: 'template', label: 'Use a Template', desc: 'Structured study frameworks', icon: LayoutTemplate },
-        ].map((item) => {
-          const Icon = item.icon;
-          const active = mode === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => handleModeChange(item.id)}
-              className={cn(
-                'flex items-start gap-3 rounded-xl border p-4 text-left transition-all',
-                active
-                  ? 'border-primary bg-accent/60 shadow-sm'
-                  : 'bg-card hover:bg-secondary/50'
-              )}
-            >
-              <div
+      {/* Outer Box containing the three creation option boxes */}
+      <div className="rounded-2xl border border-[#85A6B1]/35 bg-card p-4 shadow-sm">
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            {
+              id: 'blank',
+              label: 'Blank Note',
+              desc: 'Clean rich-text canvas',
+              icon: FilePlus2,
+            },
+            {
+              id: 'template',
+              label: 'Create using a template',
+              desc: 'Structured study frameworks',
+              icon: LayoutTemplate,
+            },
+            {
+              id: 'ai',
+              label: 'Make with AI',
+              desc: 'Generate from topic or syllabus',
+              icon: Wand2,
+            },
+          ].map((item) => {
+            const Icon = item.icon;
+            const active = mode === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleModeChange(item.id)}
                 className={cn(
-                  'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
-                  active ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'
+                  'flex items-start gap-3 rounded-xl border p-4 text-left transition-all',
+                  active
+                    ? 'border-[#8BD7D1] bg-[#CAEDDE]/40 dark:bg-[#414A50] shadow-sm'
+                    : 'border-[#85A6B1]/25 bg-background/60 hover:bg-[#CAEDDE]/20 dark:hover:bg-[#414A50]/50'
                 )}
               >
-                <Icon className="h-4 w-4" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold">{item.label}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">{item.desc}</p>
-              </div>
-            </button>
-          );
-        })}
+                <div
+                  className={cn(
+                    'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg',
+                    active
+                      ? 'bg-[#414A50] text-[#8BD7D1]'
+                      : 'bg-secondary text-muted-foreground'
+                  )}
+                >
+                  <Icon className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold">{item.label}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{item.desc}</p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Creation Form */}
@@ -84,8 +103,8 @@ export function NewNotePage() {
         <CardHeader>
           <CardTitle className="text-base">
             {mode === 'blank' && 'Blank Note Details'}
-            {mode === 'ai' && 'AI Note Generator'}
-            {mode === 'template' && 'Select a Study Template'}
+            {mode === 'template' && 'Create using a template'}
+            {mode === 'ai' && 'Make with AI'}
           </CardTitle>
           <CardDescription>
             Destination notebook and initial setup for your note.
@@ -106,7 +125,7 @@ export function NewNotePage() {
                   className={cn(
                     'inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors',
                     selectedNotebook === nb.id
-                      ? 'border-primary bg-accent text-accent-foreground'
+                      ? 'border-[#8BD7D1] bg-[#CAEDDE]/50 text-[#414A50] dark:bg-[#414A50] dark:text-[#CAEDDE]'
                       : 'bg-background text-muted-foreground hover:text-foreground'
                   )}
                 >
@@ -149,7 +168,7 @@ export function NewNotePage() {
                     <Badge
                       key={preset}
                       variant="secondary"
-                      className="cursor-pointer hover:bg-primary/15 hover:text-primary"
+                      className="cursor-pointer hover:bg-[#8BD7D1]/30"
                       onClick={() => setAiPrompt(`Create a ${preset.toLowerCase()} for: `)}
                     >
                       <Sparkles className="h-3 w-3 mr-1" />
@@ -171,7 +190,7 @@ export function NewNotePage() {
                   className={cn(
                     'rounded-xl border p-4 text-left transition-all',
                     selectedTemplate === tpl.id
-                      ? 'border-primary bg-accent/50 shadow-sm'
+                      ? 'border-[#8BD7D1] bg-[#CAEDDE]/40 dark:bg-[#414A50] shadow-sm'
                       : 'hover:bg-secondary/50'
                   )}
                 >
@@ -186,7 +205,10 @@ export function NewNotePage() {
           )}
 
           <div className="flex justify-end pt-2">
-            <Button onClick={() => navigate('/editor/pg-dijkstra')}>
+            <Button
+              onClick={() => navigate('/editor/pg-dijkstra')}
+              className="bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
+            >
               {mode === 'ai' ? 'Generate & Open Editor' : 'Open in Editor'}
               <ArrowRight className="h-4 w-4" />
             </Button>
