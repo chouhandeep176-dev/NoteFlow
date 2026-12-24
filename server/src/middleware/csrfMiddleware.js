@@ -1,12 +1,20 @@
 import { CSRF_COOKIE_NAME } from '../utils/tokens.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+const PUBLIC_AUTH_PATHS = new Set([
+  '/auth/register',
+  '/auth/login',
+  '/auth/logout',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/verify-email',
+]);
 
 /**
- * Double-submit cookie CSRF protection for state-changing requests.
+ * Double-submit cookie CSRF protection for authenticated state-changing requests.
  */
 export function csrfProtection(req, res, next) {
-  if (SAFE_METHODS.has(req.method)) {
+  if (SAFE_METHODS.has(req.method) || PUBLIC_AUTH_PATHS.has(req.path)) {
     return next();
   }
 

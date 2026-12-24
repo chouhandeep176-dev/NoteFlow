@@ -13,10 +13,30 @@ const app = express();
 // Trust Render / reverse-proxy headers for rate-limiting & secure cookies
 app.set('trust proxy', 1);
 
+const allowedOrigins = env.CLIENT_URL.split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+export function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  const normalized = origin.replace(/\/+$/, '');
+  if (allowedOrigins.includes(normalized)) return true;
+  // Allow Vercel preview & branch deployments for this project
+  if (/^https:\/\/note-flow[a-z0-9-]*\.vercel\.app$/i.test(normalized)) {
+    return true;
+  }
+  return false;
+}
+
 app.use(helmet());
 app.use(
   cors({
-    origin: env.CLIENT_URL.replace(/\/$/, ''),
+    origin(origin, callback) {
+      if (isAllowedOrigin(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS blocked for origin: ${origin}`));
+    },
     credentials: true,
   })
 );

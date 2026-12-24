@@ -42,9 +42,15 @@ export function LoginPage() {
       setUser(data.user);
       navigate(from, { replace: true });
     } catch (err) {
-      setServerError(
-        err.response?.data?.message || 'Unable to sign in. Please try again.'
-      );
+      if (!err.response) {
+        setServerError(
+          'Cannot reach the authentication server. Please check your connection or server URL.'
+        );
+      } else {
+        setServerError(
+          err.response?.data?.message || 'Unable to sign in. Please try again.'
+        );
+      }
     }
   };
 

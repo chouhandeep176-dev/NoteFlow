@@ -56,9 +56,15 @@ export function RegisterPage() {
       setUser(data.user);
       navigate('/', { replace: true });
     } catch (err) {
-      setServerError(
-        err.response?.data?.message || 'Unable to create account. Please try again.'
-      );
+      if (!err.response) {
+        setServerError(
+          'Cannot reach the authentication server. Please check your connection or server URL.'
+        );
+      } else {
+        setServerError(
+          err.response?.data?.message || 'Unable to create account. Please try again.'
+        );
+      }
     }
   };
 
