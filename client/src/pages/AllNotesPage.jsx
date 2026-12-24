@@ -1,25 +1,35 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Clock, LayoutGrid, List, Plus } from 'lucide-react';
+import { BookOpen, Clock, LayoutGrid, List, Loader2, Plus } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { MOCK_NOTEBOOKS } from '@/data/mockNotes';
+import { useNotebookStore } from '@/store/useNotebookStore';
 import { cn } from '@/lib/utils';
 
 export function AllNotesPage() {
-  const [viewMode, setViewMode] = useState('grid'); // 'grid' | 'list'
+  const { notebooks, isLoading, hasLoaded, fetchNotebooks } = useNotebookStore();
+  const [viewMode, setViewMode] = useState('grid');
   const [courseFilter, setCourseFilter] = useState('ALL');
 
-  const courses = ['ALL', ...MOCK_NOTEBOOKS.map((nb) => nb.courseCode)];
+  useEffect(() => {
+    if (!hasLoaded) {
+      fetchNotebooks();
+    }
+  }, [hasLoaded, fetchNotebooks]);
+
+  const courseCodes = Array.from(
+    new Set(notebooks.map((nb) => nb.courseCode).filter(Boolean))
+  );
+  const courses = ['ALL', ...courseCodes];
+
   const filteredNotebooks =
     courseFilter === 'ALL'
-      ? MOCK_NOTEBOOKS
-      : MOCK_NOTEBOOKS.filter((nb) => nb.courseCode === courseFilter);
+      ? notebooks
+      : notebooks.filter((nb) => nb.courseCode === courseFilter);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 animate-fade-in">
-      {/* Page Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">All Notes &amp; Notebooks</h1>
@@ -58,8 +68,8 @@ export function AllNotesPage() {
             </button>
           </div>
 
-          <Link to="/new?mode=blank">
-            <Button size="sm">
+          <Link to="/new">
+            <Button size="sm" className="bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90">
               <Plus className="h-4 w-4" />
               New Note
             </Button>
@@ -67,59 +77,84 @@ export function AllNotesPage() {
         </div>
       </div>
 
-      {/* Course Filter Pills */}
-      <div className="flex flex-wrap gap-2">
-        {courses.map((code) => (
-          <button
-            key={code}
-            type="button"
-            onClick={() => setCourseFilter(code)}
-            className={cn(
-              'rounded-full px-3 py-1 text-xs font-medium transition-colors border',
-              courseFilter === code
-                ? 'bg-primary text-primary-foreground border-primary'
-                : 'bg-card text-muted-foreground hover:text-foreground hover:bg-secondary'
-            )}
-          >
-            {code === 'ALL' ? 'All Courses' : code}
-          </button>
-        ))}
-      </div>
+      {courses.length > 1 && (
+        <div className="flex flex-wrap gap-2">
+          {courses.map((code) => (
+            <button
+              key={code}
+              type="button"
+              onClick={() => setCourseFilter(code)}
+              className={cn(
+                'rounded-full px-3 py-1 text-xs font-medium transition-colors border',
+                courseFilter === code
+                  ? 'bg-[#414A50] text-[#CAEDDE] border-[#414A50]'
+                  : 'bg-card text-muted-foreground hover:text-foreground hover:bg-secondary'
+              )}
+            >
+              {code === 'ALL' ? 'All Courses' : code}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {/* Grid or List View */}
-      {viewMode === 'grid' ? (
+      {isLoading ? (
+        <div className="flex h-48 items-center justify-center">
+          <Loader2 className="h-6 w-6 animate-spin text-[#8BD7D1]" />
+        </div>
+      ) : filteredNotebooks.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center py-14 text-center">
+            <BookOpen className="h-10 w-10 text-[#85A6B1]/60 mb-3" />
+            <p className="text-sm font-semibold">No notebooks found</p>
+            <p className="text-xs text-muted-foreground mt-1 mb-4">
+              Create your first notebook to organize your notes.
+            </p>
+            <Link to="/new">
+              <Button size="sm" className="bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90">
+                Create Notebook
+              </Button>
+            </Link>
+          </CardContent>
+        </Card>
+      ) : viewMode === 'grid' ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {filteredNotebooks.map((nb) => (
-            <Link key={nb.id} to={`/notebooks/${nb.id}`} className="group">
-              <Card className="h-full hover:border-primary/40 hover:shadow-md">
+            <Link key={nb._id} to={`/notebooks/${nb._id}`} className="group">
+              <Card className="h-full hover:border-[#8BD7D1] hover:shadow-md">
                 <CardHeader>
                   <div className="flex items-center justify-between">
-                    <Badge variant="outline" className="gap-1.5">
-                      <span className={`h-2 w-2 rounded-full ${nb.color}`} />
-                      {nb.courseCode}
-                    </Badge>
+                    {nb.courseCode ? (
+                      <Badge variant="outline" className="gap-1.5">
+                        <span
+                          className="h-2 w-2 rounded-full"
+                          style={{ backgroundColor: nb.color || '#8BD7D1' }}
+                        />
+                        {nb.courseCode}
+                      </Badge>
+                    ) : (
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: nb.color || '#8BD7D1' }}
+                      />
+                    )}
                     <span className="flex items-center gap-1 text-xs text-muted-foreground">
                       <Clock className="h-3 w-3" />
-                      {nb.updatedAt}
+                      {new Date(nb.updatedAt).toLocaleDateString()}
                     </span>
                   </div>
-                  <CardTitle className="mt-2 text-base group-hover:text-primary transition-colors">
+                  <CardTitle className="mt-2 text-base group-hover:text-[#414A50] dark:group-hover:text-[#8BD7D1] transition-colors">
                     {nb.title}
                   </CardTitle>
-                  <CardDescription className="line-clamp-2 text-xs">
-                    {nb.description}
-                  </CardDescription>
+                  {nb.description && (
+                    <CardDescription className="line-clamp-2 text-xs">
+                      {nb.description}
+                    </CardDescription>
+                  )}
                 </CardHeader>
                 <CardContent className="pt-0">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1.5">
-                      <BookOpen className="h-3.5 w-3.5" />
-                      {nb.pages.length} pages
-                    </span>
-                    <span className="text-primary font-medium opacity-0 group-hover:opacity-100 transition-opacity">
-                      Open →
-                    </span>
-                  </div>
+                  <span className="text-xs font-medium text-[#85A6B1] group-hover:text-[#414A50] dark:group-hover:text-[#8BD7D1] transition-colors">
+                    Open notebook →
+                  </span>
                 </CardContent>
               </Card>
             </Link>
@@ -130,26 +165,30 @@ export function AllNotesPage() {
           <div className="divide-y">
             {filteredNotebooks.map((nb) => (
               <Link
-                key={nb.id}
-                to={`/notebooks/${nb.id}`}
+                key={nb._id}
+                to={`/notebooks/${nb._id}`}
                 className="flex items-center justify-between gap-4 p-4 hover:bg-secondary/50 transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <span className={`h-3 w-3 rounded-full shrink-0 ${nb.color}`} />
+                  <span
+                    className="h-3 w-3 rounded-full shrink-0"
+                    style={{ backgroundColor: nb.color || '#8BD7D1' }}
+                  />
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="font-semibold text-sm truncate">{nb.title}</span>
-                      <Badge variant="secondary">{nb.courseCode}</Badge>
+                      {nb.courseCode && <Badge variant="secondary">{nb.courseCode}</Badge>}
                     </div>
-                    <p className="truncate text-xs text-muted-foreground mt-0.5">
-                      {nb.description}
-                    </p>
+                    {nb.description && (
+                      <p className="truncate text-xs text-muted-foreground mt-0.5">
+                        {nb.description}
+                      </p>
+                    )}
                   </div>
                 </div>
-                <div className="flex items-center gap-4 shrink-0 text-xs text-muted-foreground">
-                  <span>{nb.pages.length} pages</span>
-                  <span className="hidden sm:inline">{nb.updatedAt}</span>
-                </div>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {new Date(nb.updatedAt).toLocaleDateString()}
+                </span>
               </Link>
             ))}
           </div>

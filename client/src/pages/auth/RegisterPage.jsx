@@ -5,7 +5,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { AuthLayout } from '@/components/auth/AuthLayout';
-import { OAuthButtons } from '@/components/auth/OAuthButtons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { authService } from '@/services/authService';
@@ -13,7 +12,7 @@ import { useAuthStore } from '@/store/useAuthStore';
 
 const registerSchema = z
   .object({
-    name: z.string().trim().min(2, 'Name must be at least 2 characters'),
+    name: z.string().trim().min(2, 'Full name must be at least 2 characters'),
     email: z.string().trim().email('Please enter a valid email address'),
     major: z.string().trim().max(100).optional(),
     password: z
@@ -79,16 +78,6 @@ export function RegisterPage() {
         </>
       }
     >
-      <OAuthButtons disabled={isSubmitting} />
-
-      <div className="relative flex items-center py-1">
-        <div className="flex-grow border-t border-[#85A6B1]/30" />
-        <span className="mx-3 shrink-0 text-xs uppercase text-[#85A6B1]">
-          or register with email
-        </span>
-        <div className="flex-grow border-t border-[#85A6B1]/30" />
-      </div>
-
       {serverError && (
         <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
           {serverError}
@@ -123,7 +112,7 @@ export function RegisterPage() {
 
         <div className="space-y-1.5">
           <label className="text-xs font-medium text-[#414A50] dark:text-[#CAEDDE]">
-            Major / Field of Study <span className="text-[#85A6B1]">(optional)</span>
+            Field of Study <span className="text-[#85A6B1]">(optional)</span>
           </label>
           <Input placeholder="B.S. Computer Science" {...register('major')} />
         </div>

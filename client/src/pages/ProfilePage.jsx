@@ -7,7 +7,6 @@ import {
   MailCheck,
   Moon,
   Palette,
-  ShieldCheck,
   Sparkles,
   Sun,
   User,
@@ -111,33 +110,6 @@ export function ProfilePage() {
             <label className="text-xs font-medium text-muted-foreground">Email Address</label>
             <Input value={user?.email || ''} readOnly />
           </div>
-        </CardContent>
-      </Card>
-
-      {/* Connected OAuth Providers */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[#8BD7D1]" />
-            Connected Sign-In Methods
-          </CardTitle>
-          <CardDescription>
-            OAuth 2.0 providers linked to your NoteFlow account.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-wrap gap-2">
-          {['google', 'github', 'microsoft'].map((provider) => {
-            const connected = user?.connectedProviders?.[provider];
-            return (
-              <Badge
-                key={provider}
-                variant={connected ? 'default' : 'outline'}
-                className="capitalize px-3 py-1"
-              >
-                {provider}: {connected ? 'Connected' : 'Not linked'}
-              </Badge>
-            );
-          })}
         </CardContent>
       </Card>
 

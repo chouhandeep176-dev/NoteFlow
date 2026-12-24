@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import mongoose from 'mongoose';
 import { z } from 'zod';
 import User from '../models/User.js';
 import Profile from '../models/Profile.js';
@@ -20,10 +21,9 @@ import {
   sendPasswordResetEmail,
   sendVerificationEmail,
 } from '../services/emailService.js';
-import { env } from '../config/env.js';
 
 const registerSchema = z.object({
-  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(80),
+  name: z.string().trim().min(2, 'Full name must be at least 2 characters').max(80),
   email: z.string().trim().email('Please enter a valid email address').toLowerCase(),
   password: z
     .string()
@@ -60,6 +60,17 @@ const verifyEmailSchema = z.object({
   token: z.string().min(1, 'Verification token is required'),
 });
 
+function ensureDatabaseConnected(res) {
+  if (mongoose.connection.readyState !== 1) {
+    res.status(503).json({
+      success: false,
+      message: 'Database connection is not ready. Please try again in a moment.',
+    });
+    return false;
+  }
+  return true;
+}
+
 async function issueUserSession(req, res, user, rememberMe = false) {
   const accessToken = signAccessToken(user._id.toString());
   const refreshToken = signRefreshToken(user._id.toString(), rememberMe);
@@ -81,7 +92,7 @@ async function issueUserSession(req, res, user, rememberMe = false) {
     expiresAt,
   });
 
-  setAuthCookies(res, { accessToken, refreshToken, rememberMe });
+  return setAuthCookies(res, { accessToken, refreshToken, rememberMe });
 }
 
 export const getCsrfToken = (req, res) => {
@@ -98,6 +109,8 @@ export const getCsrfToken = (req, res) => {
 };
 
 export const register = asyncHandler(async (req, res) => {
+  if (!ensureDatabaseConnected(res)) return;
+
   const parsed = registerSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({
@@ -108,7 +121,7 @@ export const register = asyncHandler(async (req, res) => {
 
   const { name, email, password, major } = parsed.data;
 
-  const existingUser = await User.findOne({ email });
+  const existingUser = await User.findOne({ email }).lean();
   if (existingUser) {
     return res.status(409).json({
       success: false,
@@ -119,35 +132,60 @@ export const register = asyncHandler(async (req, res) => {
   const passwordHash = await bcrypt.hash(password, 12);
   const rawVerifyToken = generateRandomToken(32);
 
-  const user = await User.create({
-    name,
-    email,
-    passwordHash,
-    major: major || 'Student',
-    authProviders: ['local'],
-    isEmailVerified: false,
-    emailVerificationTokenHash: hashToken(rawVerifyToken),
-    emailVerificationExpires: new Date(Date.now() + 24 * 60 * 60 * 1000),
-  });
+  let user;
+  try {
+    user = await User.create({
+      name,
+      email,
+      passwordHash,
+      major: major || 'Student',
+      authProviders: ['local'],
+      isEmailVerified: false,
+      emailVerificationTokenHash: hashToken(rawVerifyToken),
+      emailVerificationExpires: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    });
+  } catch (err) {
+    if (err.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'An account with this email already exists.',
+      });
+    }
+    throw err;
+  }
 
-  await Profile.create({
-    userId: user._id,
-    displayName: user.name,
-    major: user.major,
-    avatar: user.avatarUrl,
-  });
+  await Profile.findOneAndUpdate(
+    { userId: user._id },
+    {
+      $setOnInsert: {
+        userId: user._id,
+        displayName: user.name,
+        major: user.major,
+        avatar: user.avatarUrl,
+      },
+    },
+    { upsert: true, new: true }
+  );
 
-  await sendVerificationEmail({ to: user.email, name: user.name, token: rawVerifyToken });
-  await issueUserSession(req, res, user, false);
+  try {
+    await sendVerificationEmail({ to: user.email, name: user.name, token: rawVerifyToken });
+  } catch (emailErr) {
+    console.warn('[Register] Verification email failed:', emailErr.message);
+  }
+
+  const csrfToken = await issueUserSession(req, res, user, false);
 
   return res.status(201).json({
     success: true,
-    message: 'Account created. Please check your email to verify your address.',
+    message: 'Account created successfully.',
     user: user.toSafeJSON(),
+    csrfToken,
   });
 });
 
 export const login = asyncHandler(async (req, res) => {
+  if (!ensureDatabaseConnected(res)) return;
+
   const parsed = loginSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({
@@ -159,17 +197,10 @@ export const login = asyncHandler(async (req, res) => {
   const { email, password, rememberMe } = parsed.data;
 
   const user = await User.findOne({ email }).select('+passwordHash');
-  if (!user) {
+  if (!user || !user.passwordHash) {
     return res.status(401).json({
       success: false,
       message: 'Invalid email or password.',
-    });
-  }
-
-  if (!user.passwordHash) {
-    return res.status(401).json({
-      success: false,
-      message: 'This account uses OAuth sign-in. Please continue with Google, GitHub, or Microsoft.',
     });
   }
 
@@ -181,12 +212,13 @@ export const login = asyncHandler(async (req, res) => {
     });
   }
 
-  await issueUserSession(req, res, user, rememberMe);
+  const csrfToken = await issueUserSession(req, res, user, rememberMe);
 
   return res.status(200).json({
     success: true,
     message: 'Logged in successfully.',
     user: user.toSafeJSON(),
+    csrfToken,
   });
 });
 
@@ -218,6 +250,8 @@ export const logout = asyncHandler(async (req, res) => {
 });
 
 export const refreshSession = asyncHandler(async (req, res) => {
+  if (!ensureDatabaseConnected(res)) return;
+
   const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
   if (!refreshToken) {
     return res.status(401).json({
@@ -261,11 +295,12 @@ export const refreshSession = asyncHandler(async (req, res) => {
     { $set: { isRevoked: true, revokedAt: new Date(), revokedReason: 'rotated' } }
   );
 
-  await issueUserSession(req, res, user, Boolean(decoded.rememberMe));
+  const csrfToken = await issueUserSession(req, res, user, Boolean(decoded.rememberMe));
 
   return res.status(200).json({
     success: true,
     user: user.toSafeJSON(),
+    csrfToken,
   });
 });
 
@@ -277,6 +312,8 @@ export const getCurrentUser = asyncHandler(async (req, res) => {
 });
 
 export const verifyEmail = asyncHandler(async (req, res) => {
+  if (!ensureDatabaseConnected(res)) return;
+
   const parsed = verifyEmailSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({
@@ -333,6 +370,8 @@ export const resendVerification = asyncHandler(async (req, res) => {
 });
 
 export const forgotPassword = asyncHandler(async (req, res) => {
+  if (!ensureDatabaseConnected(res)) return;
+
   const parsed = forgotPasswordSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({
@@ -348,10 +387,13 @@ export const forgotPassword = asyncHandler(async (req, res) => {
     user.passwordResetExpires = new Date(Date.now() + 15 * 60 * 1000);
     await user.save();
 
-    await sendPasswordResetEmail({ to: user.email, name: user.name, token: rawToken });
+    try {
+      await sendPasswordResetEmail({ to: user.email, name: user.name, token: rawToken });
+    } catch (emailErr) {
+      console.warn('[ForgotPassword] Reset email failed:', emailErr.message);
+    }
   }
 
-  // Always return generic response to prevent account enumeration
   return res.status(200).json({
     success: true,
     message: 'If an account exists for that email, a password reset link has been sent.',
@@ -359,6 +401,8 @@ export const forgotPassword = asyncHandler(async (req, res) => {
 });
 
 export const resetPassword = asyncHandler(async (req, res) => {
+  if (!ensureDatabaseConnected(res)) return;
+
   const parsed = resetPasswordSchema.safeParse(req.body);
   if (!parsed.success) {
     return res.status(400).json({

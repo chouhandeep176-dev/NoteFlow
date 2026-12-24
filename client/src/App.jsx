@@ -16,7 +16,6 @@ import { RegisterPage } from '@/pages/auth/RegisterPage';
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage';
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage';
 import { VerifyEmailPage } from '@/pages/auth/VerifyEmailPage';
-import { OAuthCallbackPage } from '@/pages/auth/OAuthCallbackPage';
 import { useAuthStore } from '@/store/useAuthStore';
 
 export function App() {
@@ -38,7 +37,6 @@ export function App() {
         </Route>
 
         <Route path="/verify-email" element={<VerifyEmailPage />} />
-        <Route path="/oauth/callback" element={<OAuthCallbackPage />} />
 
         {/* Protected Workspace Routes */}
         <Route element={<ProtectedRoute />}>

@@ -1,11 +1,10 @@
-import { useState, useEffect } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { AuthLayout } from '@/components/auth/AuthLayout';
-import { OAuthButtons } from '@/components/auth/OAuthButtons';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { authService } from '@/services/authService';
@@ -20,20 +19,12 @@ const loginSchema = z.object({
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
   const setUser = useAuthStore((s) => s.setUser);
 
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState('');
 
   const from = location.state?.from?.pathname || '/';
-
-  useEffect(() => {
-    const oauthErr = searchParams.get('error');
-    if (oauthErr) {
-      setServerError(oauthErr);
-    }
-  }, [searchParams]);
 
   const {
     register,
@@ -73,16 +64,6 @@ export function LoginPage() {
         </>
       }
     >
-      <OAuthButtons disabled={isSubmitting} />
-
-      <div className="relative flex items-center py-1">
-        <div className="flex-grow border-t border-[#85A6B1]/30" />
-        <span className="mx-3 shrink-0 text-xs uppercase text-[#85A6B1]">
-          or continue with email
-        </span>
-        <div className="flex-grow border-t border-[#85A6B1]/30" />
-      </div>
-
       {serverError && (
         <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
           {serverError}

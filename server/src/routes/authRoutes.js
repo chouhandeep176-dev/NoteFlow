@@ -11,7 +11,6 @@ import {
   resetPassword,
   verifyEmail,
 } from '../controllers/authController.js';
-import { oauthCallback, oauthStart } from '../controllers/oauthController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 import {
   authRateLimiter,
@@ -33,9 +32,5 @@ router.post('/verify-email', verifyEmail);
 router.post('/resend-verification', requireAuth, strictAuthRateLimiter, resendVerification);
 router.post('/forgot-password', strictAuthRateLimiter, forgotPassword);
 router.post('/reset-password', strictAuthRateLimiter, resetPassword);
-
-// OAuth 2.0 (Google, GitHub, Microsoft)
-router.get('/oauth/:provider', oauthStart);
-router.get('/oauth/:provider/callback', oauthCallback);
 
 export default router;

@@ -49,7 +49,12 @@ let refreshPromise = null;
 
 // Automatically refresh short-lived access token on 401
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    if (response.data?.csrfToken) {
+      cachedCsrfToken = response.data.csrfToken;
+    }
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
     const status = error.response?.status;
