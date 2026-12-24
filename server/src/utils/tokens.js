@@ -38,44 +38,45 @@ export function verifyRefreshToken(token) {
   return jwt.verify(token, env.JWT_REFRESH_SECRET);
 }
 
-export function setAuthCookies(res, { accessToken, refreshToken, rememberMe = false }) {
-  const baseOptions = {
-    httpOnly: true,
+export function getCookieOptions({ httpOnly = true, maxAge } = {}) {
+  return {
+    httpOnly,
     secure: isProduction,
-    sameSite: 'lax',
+    sameSite: isProduction ? 'none' : 'lax',
     path: '/',
+    ...(maxAge !== undefined ? { maxAge } : {}),
   };
+}
 
-  res.cookie(ACCESS_COOKIE_NAME, accessToken, {
-    ...baseOptions,
-    maxAge: 15 * 60 * 1000, // 15 minutes
-  });
+export function setAuthCookies(res, { accessToken, refreshToken, rememberMe = false }) {
+  res.cookie(
+    ACCESS_COOKIE_NAME,
+    accessToken,
+    getCookieOptions({ httpOnly: true, maxAge: 15 * 60 * 1000 })
+  );
 
-  res.cookie(REFRESH_COOKIE_NAME, refreshToken, {
-    ...baseOptions,
-    maxAge: (rememberMe ? 30 : 1) * 24 * 60 * 60 * 1000,
-  });
+  res.cookie(
+    REFRESH_COOKIE_NAME,
+    refreshToken,
+    getCookieOptions({
+      httpOnly: true,
+      maxAge: (rememberMe ? 30 : 1) * 24 * 60 * 60 * 1000,
+    })
+  );
 
   // Ensure a CSRF cookie exists for double-submit protection
   const csrfToken = generateRandomToken(24);
-  res.cookie(CSRF_COOKIE_NAME, csrfToken, {
-    httpOnly: false,
-    secure: isProduction,
-    sameSite: 'lax',
-    path: '/',
-    maxAge: 30 * 24 * 60 * 60 * 1000,
-  });
+  res.cookie(
+    CSRF_COOKIE_NAME,
+    csrfToken,
+    getCookieOptions({ httpOnly: false, maxAge: 30 * 24 * 60 * 60 * 1000 })
+  );
 
   return csrfToken;
 }
 
 export function clearAuthCookies(res) {
-  const baseOptions = {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: 'lax',
-    path: '/',
-  };
-  res.clearCookie(ACCESS_COOKIE_NAME, baseOptions);
-  res.clearCookie(REFRESH_COOKIE_NAME, baseOptions);
+  const clearOpts = getCookieOptions({ httpOnly: true });
+  res.clearCookie(ACCESS_COOKIE_NAME, clearOpts);
+  res.clearCookie(REFRESH_COOKIE_NAME, clearOpts);
 }

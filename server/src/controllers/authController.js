@@ -6,6 +6,7 @@ import {
   clearAuthCookies,
   CSRF_COOKIE_NAME,
   generateRandomToken,
+  getCookieOptions,
   hashToken,
   REFRESH_COOKIE_NAME,
   setAuthCookies,
@@ -72,13 +73,11 @@ export const getCsrfToken = (req, res) => {
   let token = req.cookies?.[CSRF_COOKIE_NAME];
   if (!token) {
     token = generateRandomToken(24);
-    res.cookie(CSRF_COOKIE_NAME, token, {
-      httpOnly: false,
-      secure: env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      path: '/',
-      maxAge: 30 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie(
+      CSRF_COOKIE_NAME,
+      token,
+      getCookieOptions({ httpOnly: false, maxAge: 30 * 24 * 60 * 60 * 1000 })
+    );
   }
   res.status(200).json({ success: true, csrfToken: token });
 };

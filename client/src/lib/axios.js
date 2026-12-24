@@ -1,6 +1,8 @@
 import axios from 'axios';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api';
+const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
+
+let cachedCsrfToken = null;
 
 function getCookie(name) {
   if (typeof document === 'undefined') return null;
@@ -16,12 +18,12 @@ export const apiClient = axios.create({
   withCredentials: true,
 });
 
-// Attach CSRF token on state-changing requests
+// Attach CSRF token on state-changing requests (supports both same-origin and cross-origin Vercel + Render)
 apiClient.interceptors.request.use(
   async (config) => {
     const method = (config.method || 'get').toLowerCase();
     if (['post', 'put', 'patch', 'delete'].includes(method)) {
-      let csrfToken = getCookie('nf_csrf_token');
+      let csrfToken = getCookie('nf_csrf_token') || cachedCsrfToken;
       if (!csrfToken) {
         const res = await axios.get(`${API_BASE_URL}/auth/csrf-token`, {
           withCredentials: true,
@@ -29,6 +31,7 @@ apiClient.interceptors.request.use(
         csrfToken = res.data?.csrfToken || getCookie('nf_csrf_token');
       }
       if (csrfToken) {
+        cachedCsrfToken = csrfToken;
         config.headers['X-CSRF-Token'] = csrfToken;
       }
     }
@@ -65,6 +68,11 @@ apiClient.interceptors.response.use(
       } catch (refreshError) {
         return Promise.reject(refreshError);
       }
+    }
+
+    // Clear cached CSRF token if server rejects it so next request fetches a fresh one
+    if (status === 403) {
+      cachedCsrfToken = null;
     }
 
     return Promise.reject(error);

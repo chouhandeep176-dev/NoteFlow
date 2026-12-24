@@ -10,10 +10,13 @@ import { notFoundHandler, errorHandler } from './middleware/errorMiddleware.js';
 
 const app = express();
 
+// Trust Render / reverse-proxy headers for rate-limiting & secure cookies
+app.set('trust proxy', 1);
+
 app.use(helmet());
 app.use(
   cors({
-    origin: env.CLIENT_URL,
+    origin: env.CLIENT_URL.replace(/\/$/, ''),
     credentials: true,
   })
 );

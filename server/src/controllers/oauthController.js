@@ -3,6 +3,7 @@ import { env } from '../config/env.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   generateRandomToken,
+  getCookieOptions,
   hashToken,
   setAuthCookies,
   signAccessToken,
@@ -64,13 +65,11 @@ export const oauthStart = (req, res) => {
   }
 
   const state = generateRandomToken(24);
-  res.cookie(OAUTH_STATE_COOKIE, state, {
-    httpOnly: true,
-    secure: env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: 10 * 60 * 1000,
-    path: '/',
-  });
+  res.cookie(
+    OAUTH_STATE_COOKIE,
+    state,
+    getCookieOptions({ httpOnly: true, maxAge: 10 * 60 * 1000 })
+  );
 
   const params = new URLSearchParams({
     client_id: config.clientId,
@@ -157,7 +156,7 @@ export const oauthCallback = asyncHandler(async (req, res) => {
   const provider = req.params.provider?.toLowerCase();
   const { code, state, error } = req.query;
   const savedState = req.cookies?.[OAUTH_STATE_COOKIE];
-  res.clearCookie(OAUTH_STATE_COOKIE, { path: '/' });
+  res.clearCookie(OAUTH_STATE_COOKIE, getCookieOptions({ httpOnly: true }));
 
   if (error || !code || !state || !savedState || state !== savedState) {
     return res.redirect(
