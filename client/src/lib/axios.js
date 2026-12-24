@@ -3,6 +3,11 @@ import axios from 'axios';
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
 
 let cachedCsrfToken = null;
+let onUnauthorizedCallback = null;
+
+export function setUnauthorizedHandler(handler) {
+  onUnauthorizedCallback = handler;
+}
 
 function getCookie(name) {
   if (typeof document === 'undefined') return null;
@@ -66,6 +71,9 @@ apiClient.interceptors.response.use(
         await refreshPromise;
         return apiClient(originalRequest);
       } catch (refreshError) {
+        if (onUnauthorizedCallback) {
+          onUnauthorizedCallback();
+        }
         return Promise.reject(refreshError);
       }
     }

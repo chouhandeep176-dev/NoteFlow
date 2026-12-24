@@ -1,33 +1,46 @@
 import { create } from 'zustand';
 import { authService } from '@/services/authService';
+import { setUnauthorizedHandler } from '@/lib/axios';
+import { useNotebookStore } from '@/store/useNotebookStore';
 
-export const useAuthStore = create((set) => ({
-  user: null,
-  isAuthenticated: false,
-  isInitializing: true,
+export const useAuthStore = create((set) => {
+  const clearSession = () => {
+    useNotebookStore.setState({ notebooks: [], hasLoaded: false, isLoading: false });
+    set({ user: null, isAuthenticated: false, isInitializing: false });
+  };
 
-  initAuth: async () => {
-    set({ isInitializing: true });
-    try {
-      const user = await authService.getCurrentUser();
-      set({ user, isAuthenticated: true, isInitializing: false });
-    } catch {
-      set({ user: null, isAuthenticated: false, isInitializing: false });
-    }
-  },
+  setUnauthorizedHandler(clearSession);
 
-  setUser: (user) =>
-    set({
-      user,
-      isAuthenticated: Boolean(user),
-      isInitializing: false,
-    }),
+  return {
+    user: null,
+    isAuthenticated: false,
+    isInitializing: true,
 
-  logout: async () => {
-    try {
-      await authService.logout();
-    } finally {
-      set({ user: null, isAuthenticated: false, isInitializing: false });
-    }
-  },
-}));
+    initAuth: async () => {
+      set({ isInitializing: true });
+      try {
+        const user = await authService.getCurrentUser();
+        set({ user, isAuthenticated: true, isInitializing: false });
+        return user;
+      } catch {
+        clearSession();
+        return null;
+      }
+    },
+
+    setUser: (user) =>
+      set({
+        user,
+        isAuthenticated: Boolean(user),
+        isInitializing: false,
+      }),
+
+    logout: async () => {
+      try {
+        await authService.logout();
+      } finally {
+        clearSession();
+      }
+    },
+  };
+});

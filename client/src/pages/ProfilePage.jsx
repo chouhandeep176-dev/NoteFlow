@@ -126,12 +126,18 @@ export function ProfilePage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
-          <Badge
-            variant={user?.connectedProviders?.google ? 'default' : 'outline'}
-            className="px-3 py-1"
-          >
-            Google: {user?.connectedProviders?.google ? 'Connected' : 'Not linked'}
-          </Badge>
+          {['google', 'github', 'microsoft'].map((provider) => {
+            const connected = user?.connectedProviders?.[provider];
+            return (
+              <Badge
+                key={provider}
+                variant={connected ? 'default' : 'outline'}
+                className="capitalize px-3 py-1"
+              >
+                {provider}: {connected ? 'Connected' : 'Not linked'}
+              </Badge>
+            );
+          })}
         </CardContent>
       </Card>
 

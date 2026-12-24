@@ -95,6 +95,7 @@ async function fetchOAuthProfile(provider, accessToken) {
     const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
+    if (!res.ok) return null;
     const data = await res.json();
     return {
       providerId: data.sub,
@@ -121,18 +122,19 @@ async function fetchOAuthProfile(provider, accessToken) {
       }),
     ]);
 
+    if (!userRes.ok) return null;
     const userData = await userRes.json();
-    const emails = await emailsRes.json();
+    const emails = emailsRes.ok ? await emailsRes.json() : [];
     const primaryEmail = Array.isArray(emails)
       ? emails.find((e) => e.primary && e.verified) || emails.find((e) => e.verified)
       : null;
 
     return {
-      providerId: String(userData.id),
+      providerId: userData.id ? String(userData.id) : null,
       email: (primaryEmail?.email || userData.email || '').toLowerCase(),
       name: userData.name || userData.login || 'GitHub User',
       avatarUrl: userData.avatar_url || '',
-      verified: Boolean(primaryEmail?.verified),
+      verified: Boolean(primaryEmail?.verified || userData.email),
     };
   }
 
@@ -140,6 +142,7 @@ async function fetchOAuthProfile(provider, accessToken) {
     const res = await fetch('https://graph.microsoft.com/v1.0/me', {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
+    if (!res.ok) return null;
     const data = await res.json();
     const email = (data.mail || data.userPrincipalName || '').toLowerCase();
 

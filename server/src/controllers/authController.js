@@ -238,8 +238,17 @@ export const refreshSession = asyncHandler(async (req, res) => {
   }
 
   const oldHash = hashToken(refreshToken);
-  const user = await User.findById(decoded.sub).select('+refreshTokenHash');
-  if (!user || !user.refreshTokenHash || user.refreshTokenHash !== oldHash) {
+  const [user, activeSession] = await Promise.all([
+    User.findById(decoded.sub).select('+refreshTokenHash'),
+    UserSession.findOne({
+      userId: decoded.sub,
+      refreshTokenHash: oldHash,
+      isRevoked: false,
+      expiresAt: { $gt: new Date() },
+    }),
+  ]);
+
+  if (!user || !activeSession) {
     clearAuthCookies(res);
     return res.status(401).json({
       success: false,
@@ -247,8 +256,8 @@ export const refreshSession = asyncHandler(async (req, res) => {
     });
   }
 
-  await UserSession.updateMany(
-    { userId: user._id, refreshTokenHash: oldHash, isRevoked: false },
+  await UserSession.updateOne(
+    { _id: activeSession._id },
     { $set: { isRevoked: true, revokedAt: new Date(), revokedReason: 'rotated' } }
   );
 

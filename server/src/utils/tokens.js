@@ -6,7 +6,10 @@ export const ACCESS_COOKIE_NAME = 'nf_access_token';
 export const REFRESH_COOKIE_NAME = 'nf_refresh_token';
 export const CSRF_COOKIE_NAME = 'nf_csrf_token';
 
-const isProduction = env.NODE_ENV === 'production';
+const isProductionOrHttps =
+  env.NODE_ENV === 'production' ||
+  env.SERVER_URL.startsWith('https://') ||
+  env.CLIENT_URL.startsWith('https://');
 
 export function hashToken(rawToken) {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
@@ -17,14 +20,16 @@ export function generateRandomToken(bytes = 32) {
 }
 
 export function signAccessToken(userId) {
-  return jwt.sign({ sub: userId, type: 'access' }, env.JWT_SECRET, {
-    expiresIn: '15m',
-  });
+  return jwt.sign(
+    { sub: userId, type: 'access', jti: generateRandomToken(8) },
+    env.JWT_SECRET,
+    { expiresIn: '15m' }
+  );
 }
 
 export function signRefreshToken(userId, rememberMe = false) {
   return jwt.sign(
-    { sub: userId, type: 'refresh', rememberMe },
+    { sub: userId, type: 'refresh', rememberMe, jti: generateRandomToken(16) },
     env.JWT_REFRESH_SECRET,
     { expiresIn: rememberMe ? '30d' : '1d' }
   );
@@ -41,8 +46,8 @@ export function verifyRefreshToken(token) {
 export function getCookieOptions({ httpOnly = true, maxAge } = {}) {
   return {
     httpOnly,
-    secure: isProduction,
-    sameSite: isProduction ? 'none' : 'lax',
+    secure: isProductionOrHttps,
+    sameSite: isProductionOrHttps ? 'none' : 'lax',
     path: '/',
     ...(maxAge !== undefined ? { maxAge } : {}),
   };

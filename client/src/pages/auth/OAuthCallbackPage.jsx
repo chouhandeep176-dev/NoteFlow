@@ -8,9 +8,24 @@ export function OAuthCallbackPage() {
   const initAuth = useAuthStore((s) => s.initAuth);
 
   useEffect(() => {
-    initAuth().finally(() => {
-      navigate('/', { replace: true });
+    let active = true;
+    initAuth().then((user) => {
+      if (!active) return;
+      if (user) {
+        navigate('/', { replace: true });
+      } else {
+        navigate(
+          '/login?error=' +
+            encodeURIComponent(
+              'OAuth session could not be established. Check cookie/CORS settings.'
+            ),
+          { replace: true }
+        );
+      }
     });
+    return () => {
+      active = false;
+    };
   }, [initAuth, navigate]);
 
   return (
