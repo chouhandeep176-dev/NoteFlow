@@ -1,0 +1,110 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* NoteFlow Palette: #414A50 (Primary Dark), #85A6B1 (Secondary Blue-Grey), #8BD7D1 (Accent Teal), #CAEDDE (Light Mint) */
+    --background: 160 25% 98%;
+    --foreground: 204 10% 28%;
+    --card: 0 0% 100%;
+    --card-foreground: 204 10% 28%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 204 10% 28%;
+    --primary: 204 10% 28%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 154 51% 92%;
+    --secondary-foreground: 204 10% 28%;
+    --muted: 154 35% 94%;
+    --muted-foreground: 195 22% 45%;
+    --accent: 175 49% 88%;
+    --accent-foreground: 204 10% 24%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 195 22% 84%;
+    --input: 195 22% 84%;
+    --ring: 175 49% 69%;
+    --radius: 0.625rem;
+  }
+
+  .dark {
+    --background: 204 12% 15%;
+    --foreground: 154 30% 94%;
+    --card: 204 11% 20%;
+    --card-foreground: 154 30% 94%;
+    --popover: 204 11% 20%;
+    --popover-foreground: 154 30% 94%;
+    --primary: 175 49% 69%;
+    --primary-foreground: 204 10% 20%;
+    --secondary: 204 10% 26%;
+    --secondary-foreground: 154 30% 94%;
+    --muted: 204 10% 24%;
+    --muted-foreground: 195 22% 68%;
+    --accent: 175 35% 28%;
+    --accent-foreground: 154 51% 90%;
+    --destructive: 0 63% 42%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 204 10% 28%;
+    --input: 204 10% 28%;
+    --ring: 175 49% 69%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+  }
+}
+
+/* TipTap Editor Typography */
+.ProseMirror {
+  outline: none;
+  min-height: 420px;
+}
+
+.ProseMirror p.is-editor-empty:first-child::before {
+  color: #85A6B1;
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+.ProseMirror h1 {
+  @apply text-2xl font-bold tracking-tight mt-6 mb-3 text-[#414A50] dark:text-[#CAEDDE];
+}
+
+.ProseMirror h2 {
+  @apply text-xl font-semibold tracking-tight mt-5 mb-2.5 text-[#414A50] dark:text-[#CAEDDE];
+}
+
+.ProseMirror h3 {
+  @apply text-lg font-semibold mt-4 mb-2;
+}
+
+.ProseMirror p {
+  @apply leading-7 mb-3 text-[15px];
+}
+
+.ProseMirror ul {
+  @apply list-disc pl-6 mb-3 space-y-1;
+}
+
+.ProseMirror ol {
+  @apply list-decimal pl-6 mb-3 space-y-1;
+}
+
+.ProseMirror blockquote {
+  @apply border-l-2 border-[#8BD7D1] bg-[#CAEDDE]/30 dark:bg-[#414A50]/40 py-1.5 pl-4 pr-3 rounded-r-md italic text-muted-foreground my-4;
+}
+
+.ProseMirror pre {
+  @apply bg-[#CAEDDE]/40 dark:bg-[#414A50] rounded-lg p-3 font-mono text-xs overflow-x-auto my-3;
+}
+
+.ProseMirror code {
+  @apply bg-[#CAEDDE]/50 dark:bg-[#414A50] px-1.5 py-0.5 rounded font-mono text-xs;
+}
