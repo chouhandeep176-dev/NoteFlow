@@ -135,7 +135,7 @@ export function Sidebar() {
             <span className="truncate">{notebook.title}</span>
           </Link>
 
-          <div className="flex items-center shrink-0 opacity-70 group-hover:opacity-100">
+          <div className="flex items-center shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
             <button
               type="button"
               onClick={(e) => handleTogglePin(e, notebook)}
@@ -300,41 +300,43 @@ export function Sidebar() {
         </div>
 
         {/* Scrollable Navigation */}
-        <div className="flex-1 overflow-y-auto px-2.5 py-3 space-y-2">
-          <NavLink to="/" end onClick={closeMobile} className={navLinkClass}>
-            <LayoutDashboard className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>Dashboard</span>}
-          </NavLink>
+        <div className="flex-1 overflow-y-auto px-3 py-4 space-y-4">
+          <div className="space-y-1">
+            <NavLink to="/" end onClick={closeMobile} className={navLinkClass}>
+              <LayoutDashboard className="h-4 w-4 shrink-0" />
+              {!collapsed && <span>Dashboard</span>}
+            </NavLink>
 
-          <NavLink
-            to="/new"
-            onClick={closeMobile}
-            className={({ isActive }) =>
-              cn(
-                'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
-                isActive
-                  ? 'bg-[#414A50] text-[#CAEDDE] shadow-sm'
-                  : 'bg-[#CAEDDE]/60 text-[#414A50] hover:bg-[#CAEDDE] dark:bg-[#414A50] dark:text-[#CAEDDE] dark:hover:bg-[#414A50]/80'
-              )
-            }
-          >
-            <Plus className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>New Note</span>}
-          </NavLink>
+            <NavLink
+              to="/new"
+              onClick={closeMobile}
+              className={({ isActive }) =>
+                cn(
+                  'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
+                  isActive
+                    ? 'bg-[#414A50] text-[#CAEDDE] shadow-sm'
+                    : 'bg-[#CAEDDE]/60 text-[#414A50] hover:bg-[#CAEDDE] dark:bg-[#414A50] dark:text-[#CAEDDE] dark:hover:bg-[#414A50]/80'
+                )
+              }
+            >
+              <Plus className="h-4 w-4 shrink-0" />
+              {!collapsed && <span>New Note</span>}
+            </NavLink>
 
-          <NavLink to="/templates" onClick={closeMobile} className={navLinkClass}>
-            <LayoutTemplate className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>Templates</span>}
-          </NavLink>
+            <NavLink to="/templates" onClick={closeMobile} className={navLinkClass}>
+              <LayoutTemplate className="h-4 w-4 shrink-0" />
+              {!collapsed && <span>Templates</span>}
+            </NavLink>
 
-          <NavLink to="/ai-assistance" onClick={closeMobile} className={navLinkClass}>
-            <Sparkles className="h-4 w-4 shrink-0 text-[#8BD7D1]" />
-            {!collapsed && <span>AI Assistance</span>}
-          </NavLink>
+            <NavLink to="/ai-assistance" onClick={closeMobile} className={navLinkClass}>
+              <Sparkles className="h-4 w-4 shrink-0 text-[#8BD7D1]" />
+              {!collapsed && <span>AI Assistance</span>}
+            </NavLink>
+          </div>
 
           {/* Pinned Section */}
           {!collapsed && pinnedNotebooks.length > 0 && (
-            <div className="space-y-1 pt-2">
+            <div className="space-y-1.5 border-t border-border/60 pt-3">
               <button
                 type="button"
                 onClick={() => setPinnedOpen((prev) => !prev)}
@@ -359,7 +361,7 @@ export function Sidebar() {
           )}
 
           {/* All Notes Section */}
-          <div className="space-y-1 pt-1">
+          <div className="space-y-1.5 border-t border-border/60 pt-3">
             <div className="flex items-center justify-between">
               <NavLink
                 to="/notes"

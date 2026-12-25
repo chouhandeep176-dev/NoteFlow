@@ -9,6 +9,7 @@ import {
   register,
   resendVerification,
   resetPassword,
+  updateProfile,
   verifyEmail,
 } from '../controllers/authController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
@@ -27,6 +28,7 @@ router.post('/login', strictAuthRateLimiter, login);
 router.post('/logout', logout);
 router.post('/refresh', refreshSession);
 router.get('/me', requireAuth, getCurrentUser);
+router.patch('/profile', requireAuth, updateProfile);
 
 router.post('/verify-email', verifyEmail);
 router.post('/resend-verification', requireAuth, strictAuthRateLimiter, resendVerification);

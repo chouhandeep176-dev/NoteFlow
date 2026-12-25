@@ -349,7 +349,7 @@ export function NoteEditorPage() {
             showLeftPanel ? 'lg:flex lg:w-64' : 'lg:hidden'
           )}
         >
-          <div className="flex items-center justify-between border-b px-3 py-2.5">
+          <div className="flex h-12 items-center justify-between border-b px-3.5 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <BookOpen className="h-4 w-4 text-[#8BD7D1] shrink-0" />
               <span className="truncate text-xs font-semibold">{notebookData?.title}</span>
@@ -436,7 +436,7 @@ export function NoteEditorPage() {
           )}
         >
           {/* Editor Top Bar & Formatting Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-card/30 px-3 py-2">
+          <div className="flex min-h-[48px] shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-card/30 px-4 py-1.5">
             <div className="flex items-center gap-1 flex-wrap">
               {!showLeftPanel && (
                 <Button
@@ -593,11 +593,11 @@ export function NoteEditorPage() {
             showRightPanel ? 'lg:flex lg:w-80' : 'lg:hidden'
           )}
         >
-          <div className="flex items-center justify-between border-b px-3 py-2.5">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-[#8BD7D1]" />
-              <span className="text-xs font-semibold">AI Note Assistant</span>
-              <Badge variant="default" className="text-[10px]">
+          <div className="flex h-12 shrink-0 items-center justify-between border-b px-3.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles className="h-4 w-4 text-[#8BD7D1] shrink-0" />
+              <span className="truncate text-xs font-semibold">AI Note Assistant</span>
+              <Badge variant="default" className="text-[10px] shrink-0">
                 Context Aware
               </Badge>
             </div>

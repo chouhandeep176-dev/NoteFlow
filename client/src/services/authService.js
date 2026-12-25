@@ -8,6 +8,11 @@ export const authService = {
     return data.user;
   },
 
+  async updateProfile(payload) {
+    const { data } = await apiClient.patch('/auth/profile', payload);
+    return data;
+  },
+
   async login(payload) {
     const { data } = await apiClient.post('/auth/login', payload);
     return data;

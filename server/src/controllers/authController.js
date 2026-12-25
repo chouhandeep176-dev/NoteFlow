@@ -60,6 +60,13 @@ const verifyEmailSchema = z.object({
   token: z.string().min(1, 'Verification token is required'),
 });
 
+const updateProfileSchema = z.object({
+  name: z.string().trim().min(2, 'Full name must be at least 2 characters').max(80),
+  major: z.string().trim().max(100).optional().default('Student'),
+  bio: z.string().trim().max(500).optional().default(''),
+  aiTone: z.enum(['academic', 'concise', 'detailed']).optional(),
+});
+
 function ensureDatabaseConnected(res) {
   if (mongoose.connection.readyState !== 1) {
     res.status(503).json({
@@ -305,9 +312,60 @@ export const refreshSession = asyncHandler(async (req, res) => {
 });
 
 export const getCurrentUser = asyncHandler(async (req, res) => {
+  const profile = await Profile.findOne({ userId: req.user._id }).lean();
   return res.status(200).json({
     success: true,
-    user: req.user.toSafeJSON(),
+    user: {
+      ...req.user.toSafeJSON(),
+      bio: profile?.bio || '',
+      aiTone: profile?.preferences?.aiTone || 'academic',
+    },
+  });
+});
+
+export const updateProfile = asyncHandler(async (req, res) => {
+  if (!ensureDatabaseConnected(res)) return;
+
+  const parsed = updateProfileSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: parsed.error.issues[0]?.message || 'Invalid profile data.',
+    });
+  }
+
+  const { name, major, bio, aiTone } = parsed.data;
+  const resolvedMajor = major || 'Student';
+
+  const user = await User.findByIdAndUpdate(
+    req.user._id,
+    { $set: { name, major: resolvedMajor } },
+    { new: true }
+  );
+
+  const profileUpdate = {
+    displayName: name,
+    major: resolvedMajor,
+    bio,
+  };
+  if (aiTone) {
+    profileUpdate['preferences.aiTone'] = aiTone;
+  }
+
+  const profile = await Profile.findOneAndUpdate(
+    { userId: req.user._id },
+    { $set: profileUpdate, $setOnInsert: { userId: req.user._id } },
+    { upsert: true, new: true }
+  ).lean();
+
+  return res.status(200).json({
+    success: true,
+    message: 'Profile updated successfully.',
+    user: {
+      ...user.toSafeJSON(),
+      bio: profile?.bio || '',
+      aiTone: profile?.preferences?.aiTone || 'academic',
+    },
   });
 });
 
