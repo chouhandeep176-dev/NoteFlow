@@ -45,8 +45,10 @@ app.use(cookieParser());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use('/api', csrfProtection);
+app.use('/', csrfProtection);
 
 app.use('/api', apiRoutes);
+app.use('/', apiRoutes);
 
 app.use(notFoundHandler);
 app.use(errorHandler);

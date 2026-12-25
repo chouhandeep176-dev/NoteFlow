@@ -14,7 +14,8 @@ const PUBLIC_AUTH_PATHS = new Set([
  * Double-submit cookie CSRF protection for authenticated state-changing requests.
  */
 export function csrfProtection(req, res, next) {
-  if (SAFE_METHODS.has(req.method) || PUBLIC_AUTH_PATHS.has(req.path)) {
+  const normalizedPath = req.path.replace(/^\/api(?=\/)/, '');
+  if (SAFE_METHODS.has(req.method) || PUBLIC_AUTH_PATHS.has(normalizedPath)) {
     return next();
   }
 
