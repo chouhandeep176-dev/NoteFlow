@@ -1,6 +1,12 @@
 import axios from 'axios';
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '');
+function resolveApiBaseUrl() {
+  const raw = (import.meta.env.VITE_API_BASE_URL || '/api').trim().replace(/\/+$/, '');
+  if (raw === '/api' || raw.endsWith('/api')) return raw;
+  return `${raw}/api`;
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 let cachedCsrfToken = null;
 let onUnauthorizedCallback = null;
@@ -17,21 +23,35 @@ function getCookie(name) {
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 30000,
   headers: {
     'Content-Type': 'application/json',
   },
   withCredentials: true,
 });
 
-// Attach CSRF token on state-changing requests (supports both same-origin and cross-origin Vercel + Render)
+const PUBLIC_CSRF_EXEMPT = [
+  '/auth/register',
+  '/auth/login',
+  '/auth/logout',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+  '/auth/verify-email',
+];
+
+// Attach CSRF token on protected state-changing requests
 apiClient.interceptors.request.use(
   async (config) => {
     const method = (config.method || 'get').toLowerCase();
-    if (['post', 'put', 'patch', 'delete'].includes(method)) {
+    const url = config.url || '';
+    const isExempt = PUBLIC_CSRF_EXEMPT.some((path) => url.includes(path));
+
+    if (['post', 'put', 'patch', 'delete'].includes(method) && !isExempt) {
       let csrfToken = getCookie('nf_csrf_token') || cachedCsrfToken;
       if (!csrfToken) {
         const res = await axios.get(`${API_BASE_URL}/auth/csrf-token`, {
           withCredentials: true,
+          timeout: 30000,
         });
         csrfToken = res.data?.csrfToken || getCookie('nf_csrf_token');
       }
@@ -83,7 +103,6 @@ apiClient.interceptors.response.use(
       }
     }
 
-    // Clear cached CSRF token if server rejects it so next request fetches a fresh one
     if (status === 403) {
       cachedCsrfToken = null;
     }

@@ -7,6 +7,7 @@ import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import apiClient from '@/lib/axios';
 import { authService } from '@/services/authService';
 import { useAuthStore } from '@/store/useAuthStore';
 
@@ -57,8 +58,11 @@ export function RegisterPage() {
       navigate('/', { replace: true });
     } catch (err) {
       if (!err.response) {
+        const apiUrl = apiClient.defaults.baseURL;
         setServerError(
-          'Cannot reach the authentication server. Please check your connection or server URL.'
+          apiUrl === '/api' && import.meta.env.PROD
+            ? 'API URL is not configured for production. Set VITE_API_BASE_URL on Vercel and redeploy.'
+            : `Cannot reach the authentication server (${apiUrl}). Please ensure the backend is live.`
         );
       } else {
         setServerError(

@@ -21,8 +21,8 @@ export function isAllowedOrigin(origin) {
   if (!origin) return true;
   const normalized = origin.replace(/\/+$/, '');
   if (allowedOrigins.includes(normalized)) return true;
-  // Allow Vercel preview & branch deployments for this project
-  if (/^https:\/\/note-flow[a-z0-9-]*\.vercel\.app$/i.test(normalized)) {
+  // Allow Vercel preview & branch deployments for NoteFlow
+  if (/^https:\/\/note-?flow[a-z0-9-]*\.vercel\.app$/i.test(normalized)) {
     return true;
   }
   return false;
