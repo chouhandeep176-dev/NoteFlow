@@ -73,14 +73,14 @@ export function RegisterPage() {
   return (
     <AuthLayout
       badgeLabel="GET STARTED"
-      title="Create account."
-      description="Organize your lectures, templates, and study notes in one place."
+      title="Create your account"
+      description="Start organizing your lectures and study notes"
       footer={
         <>
           Already have an account?{' '}
           <Link
             to="/login"
-            className="font-semibold text-[#8BD7D1] hover:underline"
+            className="font-semibold text-[#2c7a75] hover:underline"
           >
             Sign in
           </Link>
@@ -88,98 +88,86 @@ export function RegisterPage() {
       }
     >
       {serverError && (
-        <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300">
+        <div className="rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
           {serverError}
         </div>
       )}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-[#CAEDDE]">
-            Full Name
-          </label>
+        <div className="space-y-1">
           <div className="relative">
-            <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#85A6B1]" />
+            <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5c6f7a]" />
             <Input
-              placeholder="Alex Morgan"
-              className="h-10 pl-9 bg-[#192025] border-[#85A6B1]/30 text-white placeholder:text-[#85A6B1] focus-visible:ring-1 focus-visible:ring-[#8BD7D1] focus-visible:border-[#8BD7D1]"
+              placeholder="Full name"
+              className="h-11 rounded-xl pl-10 bg-white border-[#85A6B1]/35 text-[#232c31] placeholder:text-[#7c929c] shadow-sm focus-visible:ring-1 focus-visible:ring-[#2c7a75] focus-visible:border-[#2c7a75]"
               {...register('name')}
             />
           </div>
           {errors.name && (
-            <p className="text-xs text-red-400">{errors.name.message}</p>
+            <p className="text-xs text-red-600">{errors.name.message}</p>
           )}
         </div>
 
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-[#CAEDDE]">
-            Email Address
-          </label>
+        <div className="space-y-1">
           <div className="relative">
-            <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#85A6B1]" />
+            <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5c6f7a]" />
             <Input
               type="email"
               autoComplete="email"
-              placeholder="you@example.com"
-              className="h-10 pl-9 bg-[#192025] border-[#85A6B1]/30 text-white placeholder:text-[#85A6B1] focus-visible:ring-1 focus-visible:ring-[#8BD7D1] focus-visible:border-[#8BD7D1]"
+              placeholder="Email address"
+              className="h-11 rounded-xl pl-10 bg-white border-[#85A6B1]/35 text-[#232c31] placeholder:text-[#7c929c] shadow-sm focus-visible:ring-1 focus-visible:ring-[#2c7a75] focus-visible:border-[#2c7a75]"
               {...register('email')}
             />
           </div>
           {errors.email && (
-            <p className="text-xs text-red-400">{errors.email.message}</p>
+            <p className="text-xs text-red-600">{errors.email.message}</p>
           )}
         </div>
 
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-[#CAEDDE]">
-            Password
-          </label>
+        <div className="space-y-1">
           <div className="relative">
-            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#85A6B1]" />
+            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5c6f7a]" />
             <Input
               type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
-              placeholder="Min 8 chars, upper, lower & number"
-              className="h-10 pl-9 pr-10 bg-[#192025] border-[#85A6B1]/30 text-white placeholder:text-[#85A6B1] focus-visible:ring-1 focus-visible:ring-[#8BD7D1] focus-visible:border-[#8BD7D1]"
+              placeholder="Password (min 8 chars, upper, lower & number)"
+              className="h-11 rounded-xl pl-10 pr-10 bg-white border-[#85A6B1]/35 text-[#232c31] placeholder:text-[#7c929c] shadow-sm focus-visible:ring-1 focus-visible:ring-[#2c7a75] focus-visible:border-[#2c7a75]"
               {...register('password')}
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#85A6B1] hover:text-white"
+              className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#5c6f7a] hover:text-[#232c31]"
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
           {errors.password && (
-            <p className="text-xs text-red-400">{errors.password.message}</p>
+            <p className="text-xs text-red-600">{errors.password.message}</p>
           )}
         </div>
 
-        <div className="space-y-1.5">
-          <label className="text-xs font-medium text-[#CAEDDE]">
-            Confirm Password
-          </label>
+        <div className="space-y-1">
           <div className="relative">
-            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#85A6B1]" />
+            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5c6f7a]" />
             <Input
               type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
-              placeholder="Re-enter your password"
-              className="h-10 pl-9 bg-[#192025] border-[#85A6B1]/30 text-white placeholder:text-[#85A6B1] focus-visible:ring-1 focus-visible:ring-[#8BD7D1] focus-visible:border-[#8BD7D1]"
+              placeholder="Confirm password"
+              className="h-11 rounded-xl pl-10 bg-white border-[#85A6B1]/35 text-[#232c31] placeholder:text-[#7c929c] shadow-sm focus-visible:ring-1 focus-visible:ring-[#2c7a75] focus-visible:border-[#2c7a75]"
               {...register('confirmPassword')}
             />
           </div>
           {errors.confirmPassword && (
-            <p className="text-xs text-red-400">{errors.confirmPassword.message}</p>
+            <p className="text-xs text-red-600">{errors.confirmPassword.message}</p>
           )}
         </div>
 
         <Button
           type="submit"
           disabled={isSubmitting}
-          className="w-full h-10 bg-[#8BD7D1] text-[#1b2328] font-semibold hover:bg-[#8BD7D1]/90 shadow-sm mt-1"
+          className="w-full h-11 rounded-xl bg-gradient-to-r from-[#2e7d77] to-[#74d1c9] text-[#142326] font-semibold shadow-sm hover:opacity-95 transition-opacity"
         >
           {isSubmitting ? (
             <>

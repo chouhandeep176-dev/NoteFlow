@@ -42,48 +42,45 @@ export function ForgotPasswordPage() {
     <AuthLayout
       badgeLabel="ACCOUNT RECOVERY"
       title="Forgot password?"
-      description="Enter your email address and we'll send you a secure reset link."
+      description="Enter your email to receive a reset link"
       footer={
-        <Link to="/login" className="font-semibold text-[#8BD7D1] hover:underline">
+        <Link to="/login" className="font-semibold text-[#2c7a75] hover:underline">
           Back to Sign In
         </Link>
       }
     >
       {submittedMessage ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl border border-[#8BD7D1]/40 bg-[#192025] p-5 text-center">
-          <CheckCircle2 className="h-8 w-8 text-[#8BD7D1]" />
-          <p className="text-sm font-medium text-[#CAEDDE]">{submittedMessage}</p>
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-[#8BD7D1] bg-white p-5 text-center shadow-sm">
+          <CheckCircle2 className="h-8 w-8 text-[#2c7a75]" />
+          <p className="text-sm font-medium text-[#232c31]">{submittedMessage}</p>
         </div>
       ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           {serverError && (
-            <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300">
+            <div className="rounded-xl border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
               {serverError}
             </div>
           )}
 
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-[#CAEDDE]">
-              Email Address
-            </label>
+          <div className="space-y-1">
             <div className="relative">
-              <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#85A6B1]" />
+              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5c6f7a]" />
               <Input
                 type="email"
-                placeholder="you@example.com"
-                className="h-10 pl-9 bg-[#192025] border-[#85A6B1]/30 text-white placeholder:text-[#85A6B1] focus-visible:ring-[#8BD7D1]"
+                placeholder="Email address"
+                className="h-11 rounded-xl pl-10 bg-white border-[#85A6B1]/35 text-[#232c31] placeholder:text-[#7c929c] shadow-sm focus-visible:ring-1 focus-visible:ring-[#2c7a75] focus-visible:border-[#2c7a75]"
                 {...register('email')}
               />
             </div>
             {errors.email && (
-              <p className="text-xs text-red-400">{errors.email.message}</p>
+              <p className="text-xs text-red-600">{errors.email.message}</p>
             )}
           </div>
 
           <Button
             type="submit"
             disabled={isSubmitting}
-            className="w-full h-10 bg-[#8BD7D1] text-[#1b2328] font-semibold hover:bg-[#8BD7D1]/90"
+            className="w-full h-11 rounded-xl bg-gradient-to-r from-[#2e7d77] to-[#74d1c9] text-[#142326] font-semibold shadow-sm hover:opacity-95 transition-opacity"
           >
             {isSubmitting ? (
               <>
