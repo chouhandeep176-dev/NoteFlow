@@ -52,6 +52,120 @@ const updateNotebookSchema = z.object({
     .optional(),
 });
 
+export const getDashboardSummary = asyncHandler(async (req, res) => {
+  const userId = req.user._id;
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+  const [notebooks, notes, pages] = await Promise.all([
+    Notebook.find({ userId, isDeleted: false, isArchived: false })
+      .sort({ isPinned: -1, updatedAt: -1 })
+      .lean(),
+    Note.find({ userId, isDeleted: false, isArchived: false })
+      .select('_id notebookId noteTitle pages updatedAt')
+      .lean(),
+    NotePage.find({ userId })
+      .sort({ updatedAt: -1 })
+      .select('_id noteId pageTitle plainText wordCount createdAt updatedAt')
+      .lean(),
+  ]);
+
+  const activeNoteIds = new Set(notes.map((n) => n._id.toString()));
+  const activePages = pages.filter((p) => activeNoteIds.has(p.noteId.toString()));
+
+  const noteToNotebook = new Map();
+  const firstPageByNotebook = new Map();
+  const pageCountByNotebook = new Map();
+
+  for (const n of notes) {
+    const nbKey = n.notebookId.toString();
+    noteToNotebook.set(n._id.toString(), nbKey);
+    const count = Array.isArray(n.pages) ? n.pages.length : 0;
+    pageCountByNotebook.set(nbKey, (pageCountByNotebook.get(nbKey) || 0) + count);
+    if (!firstPageByNotebook.has(nbKey) && count > 0) {
+      firstPageByNotebook.set(nbKey, n.pages[0].pageId?.toString() || null);
+    }
+  }
+
+  const notebookMap = new Map(notebooks.map((nb) => [nb._id.toString(), nb]));
+
+  const enrichedNotebooks = notebooks.map((nb) => {
+    const key = nb._id.toString();
+    return {
+      ...nb,
+      pagesCount: pageCountByNotebook.get(key) || 0,
+      firstPageId: firstPageByNotebook.get(key) || null,
+    };
+  });
+
+  const pinnedNotebooks = enrichedNotebooks.filter((nb) => nb.isPinned);
+  const continueWriting = [...enrichedNotebooks]
+    .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt))
+    .slice(0, 4);
+
+  const recentNotes = activePages.slice(0, 6).map((pg) => {
+    const nbId = noteToNotebook.get(pg.noteId.toString());
+    const nb = nbId ? notebookMap.get(nbId) : null;
+    return {
+      _id: pg._id,
+      pageTitle: pg.pageTitle,
+      excerpt: pg.plainText ? pg.plainText.slice(0, 140) : '',
+      wordCount: pg.wordCount || 0,
+      updatedAt: pg.updatedAt,
+      notebookId: nb?._id || null,
+      notebookTitle: nb?.title || 'Notebook',
+    };
+  });
+
+  // Build real chronological activity timeline from user's notebooks and pages
+  const activityEvents = [];
+  for (const nb of notebooks) {
+    activityEvents.push({
+      id: `nb-create-${nb._id}`,
+      type: 'notebook_created',
+      title: `Created notebook "${nb.title}"`,
+      targetId: firstPageByNotebook.get(nb._id.toString()) || nb._id,
+      targetType: firstPageByNotebook.get(nb._id.toString()) ? 'page' : 'notebook',
+      timestamp: nb.createdAt,
+    });
+  }
+  for (const pg of activePages.slice(0, 12)) {
+    const nbId = noteToNotebook.get(pg.noteId.toString());
+    const nb = nbId ? notebookMap.get(nbId) : null;
+    const isEdited =
+      new Date(pg.updatedAt).getTime() - new Date(pg.createdAt).getTime() > 5000;
+    activityEvents.push({
+      id: `pg-${pg._id}`,
+      type: isEdited ? 'page_updated' : 'page_created',
+      title: isEdited
+        ? `Updated "${pg.pageTitle}" in ${nb?.title || 'Notebook'}`
+        : `Added "${pg.pageTitle}" to ${nb?.title || 'Notebook'}`,
+      targetId: pg._id,
+      targetType: 'page',
+      timestamp: pg.updatedAt,
+    });
+  }
+
+  activityEvents.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+
+  const recentlyUpdatedCount = enrichedNotebooks.filter(
+    (nb) => new Date(nb.updatedAt) >= sevenDaysAgo
+  ).length;
+
+  return res.status(200).json({
+    success: true,
+    stats: {
+      totalNotebooks: notebooks.length,
+      totalPages: activePages.length,
+      pinnedNotebooks: pinnedNotebooks.length,
+      recentlyUpdated: recentlyUpdatedCount,
+    },
+    continueWriting,
+    pinnedNotebooks,
+    recentNotes,
+    recentActivity: activityEvents.slice(0, 8),
+  });
+});
+
 export const listNotebooks = asyncHandler(async (req, res) => {
   const result = await listUserNotebooksPaginated(req.user._id, req.query);
   return res.status(200).json({

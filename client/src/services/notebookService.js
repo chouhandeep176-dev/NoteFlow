@@ -1,6 +1,11 @@
 import apiClient from '@/lib/axios';
 
 export const notebookService = {
+  async getDashboardSummary() {
+    const { data } = await apiClient.get('/notebooks/dashboard');
+    return data;
+  },
+
   async listNotebooks(params = {}) {
     const { data } = await apiClient.get('/notebooks', { params });
     return data;

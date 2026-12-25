@@ -13,19 +13,26 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
-import { ALL_MOCK_PAGES, MOCK_NOTEBOOKS } from '@/data/mockNotes';
+import { useNotebookStore } from '@/store/useNotebookStore';
 
 export function Header() {
   const navigate = useNavigate();
   const { theme, toggleTheme, setMobileSidebarOpen } = useAppStore();
+  const { notebooks, hasLoaded, fetchNotebooks } = useNotebookStore();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
 
   const headerRef = useRef(null);
+  const searchInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!hasLoaded) {
+      fetchNotebooks();
+    }
+  }, [hasLoaded, fetchNotebooks]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -37,26 +44,50 @@ export function Header() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // Ctrl + K / Cmd + K global search shortcut
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        setSearchFocused(true);
+      } else if (e.key === 'Escape') {
+        setSearchFocused(false);
+        searchInputRef.current?.blur();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   const query = searchQuery.trim().toLowerCase();
   const matchedNotebooks = query
-    ? MOCK_NOTEBOOKS.filter(
+    ? notebooks.filter(
         (nb) =>
-          nb.title.toLowerCase().includes(query) ||
-          nb.courseCode.toLowerCase().includes(query)
+          nb.title?.toLowerCase().includes(query) ||
+          nb.description?.toLowerCase().includes(query)
       )
     : [];
+
+  const allPages = notebooks.flatMap((nb) =>
+    (nb.pages || []).map((pg) => ({
+      ...pg,
+      notebookTitle: nb.title,
+    }))
+  );
+
   const matchedPages = query
-    ? ALL_MOCK_PAGES.filter(
+    ? allPages.filter(
         (pg) =>
-          pg.title.toLowerCase().includes(query) ||
-          pg.excerpt.toLowerCase().includes(query)
+          pg.pageTitle?.toLowerCase().includes(query) ||
+          pg.notebookTitle?.toLowerCase().includes(query)
       )
     : [];
 
   return (
     <header
       ref={headerRef}
-      className="sticky top-0 z-30 flex h-14 items-center justify-between gap-4 border-b border-[#85A6B1]/30 bg-background/95 px-4 backdrop-blur-md lg:px-6"
+      className="sticky top-0 z-30 flex h-14 shrink-0 items-center justify-between gap-4 border-b border-[#85A6B1]/30 bg-background/95 px-4 backdrop-blur-md lg:px-6"
     >
       {/* Mobile Sidebar Trigger */}
       <Button
@@ -73,14 +104,18 @@ export function Header() {
       <div className="relative flex-1 max-w-xl">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#85A6B1]" />
         <Input
+          ref={searchInputRef}
           value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+          onChange={(e) => {
+            setSearchQuery(e.target.value);
+            setSearchFocused(true);
+          }}
           onFocus={() => setSearchFocused(true)}
-          placeholder="Search notebooks, pages, or note content..."
-          className="pl-9 pr-14 bg-[#CAEDDE]/30 dark:bg-[#414A50]/40 border-[#85A6B1]/30 text-[#414A50] dark:text-[#CAEDDE] placeholder:text-[#85A6B1] focus:bg-background focus:border-[#8BD7D1]"
+          placeholder="Search notebooks and pages..."
+          className="pl-9 pr-16 bg-[#CAEDDE]/30 dark:bg-[#414A50]/40 border-[#85A6B1]/30 text-[#414A50] dark:text-[#CAEDDE] placeholder:text-[#85A6B1] focus:bg-background focus:border-[#8BD7D1]"
         />
         <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded border border-[#85A6B1]/40 bg-background px-1.5 py-0.5 font-mono text-[10px] text-[#85A6B1] sm:inline-block">
-          ⌘K
+          Ctrl+K
         </kbd>
 
         {/* Live Search Results Dropdown */}
@@ -99,20 +134,26 @@ export function Header() {
                     </p>
                     {matchedNotebooks.map((nb) => (
                       <button
-                        key={nb.id}
+                        key={nb._id}
                         type="button"
                         onClick={() => {
-                          navigate(`/notebooks/${nb.id}`);
+                          navigate(
+                            nb.firstPageId
+                              ? `/editor/${nb.firstPageId}`
+                              : `/notebooks/${nb._id}`
+                          );
                           setSearchFocused(false);
                           setSearchQuery('');
                         }}
                         className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-sm hover:bg-[#CAEDDE]/50 dark:hover:bg-[#414A50] transition-colors"
                       >
-                        <span className="flex items-center gap-2 font-medium">
-                          <BookOpen className="h-4 w-4 text-[#8BD7D1]" />
-                          {nb.title}
+                        <span className="flex items-center gap-2 font-medium truncate">
+                          <BookOpen className="h-4 w-4 text-[#8BD7D1] shrink-0" />
+                          <span className="truncate">{nb.title}</span>
                         </span>
-                        <Badge variant="secondary">{nb.courseCode}</Badge>
+                        <span className="text-xs text-[#85A6B1] shrink-0 ml-2">
+                          {(nb.pages || []).length} pages
+                        </span>
                       </button>
                     ))}
                   </div>
@@ -125,10 +166,10 @@ export function Header() {
                     </p>
                     {matchedPages.map((pg) => (
                       <button
-                        key={pg.id}
+                        key={pg._id}
                         type="button"
                         onClick={() => {
-                          navigate(`/editor/${pg.id}`);
+                          navigate(`/editor/${pg._id}`);
                           setSearchFocused(false);
                           setSearchQuery('');
                         }}
@@ -136,10 +177,10 @@ export function Header() {
                       >
                         <span className="flex items-center gap-2 truncate">
                           <FileText className="h-4 w-4 text-[#85A6B1] shrink-0" />
-                          <span className="truncate font-medium">{pg.title}</span>
+                          <span className="truncate font-medium">{pg.pageTitle}</span>
                         </span>
-                        <span className="text-xs text-[#85A6B1] shrink-0 ml-2">
-                          {pg.courseCode}
+                        <span className="text-xs text-[#85A6B1] shrink-0 ml-2 truncate max-w-[140px]">
+                          {pg.notebookTitle}
                         </span>
                       </button>
                     ))}
@@ -151,7 +192,7 @@ export function Header() {
         )}
       </div>
 
-      {/* Right Actions: Trash Tab, Archive Tab, Circular Profile */}
+      {/* Right Actions: Trash, Archive, Theme Toggle, Profile */}
       <div className="flex shrink-0 items-center gap-1.5">
         <NavLink
           to="/trash"

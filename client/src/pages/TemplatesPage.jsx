@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useEditor, EditorContent } from '@tiptap/react';
 import {
-  ArrowRight,
-  BookOpen,
   Eye,
   LayoutTemplate,
   Loader2,
@@ -11,7 +8,6 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { getTipTapExtensions } from '@/lib/tiptap';
 import { templateService } from '@/services/templateService';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -21,74 +17,11 @@ import { Textarea } from '@/components/ui/textarea';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { cn } from '@/lib/utils';
 
-function TemplatePreviewModal({ template, onClose, onUse }) {
-  const editor = useEditor({
-    extensions: getTipTapExtensions(''),
-    content: template?.content || '',
-    editable: false,
-  });
-
-  useEffect(() => {
-    if (editor && template?.content) {
-      editor.commands.setContent(template.content);
-    }
-  }, [editor, template]);
-
-  if (!template) return null;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      <div
-        className="fixed inset-0 bg-background/80 backdrop-blur-sm animate-fade-in"
-        onClick={onClose}
-      />
-      <div className="relative z-10 flex max-h-[85vh] w-full max-w-2xl flex-col rounded-2xl border border-[#85A6B1]/40 bg-card shadow-xl animate-fade-in">
-        <div className="flex items-center justify-between border-b px-5 py-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold">{template.title}</h3>
-              <Badge variant="outline">{template.category}</Badge>
-            </div>
-            <p className="text-xs text-muted-foreground mt-0.5">{template.description}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary"
-            aria-label="Close preview"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-6 py-5">
-          <EditorContent editor={editor} />
-        </div>
-
-        <div className="flex items-center justify-end gap-2 border-t px-5 py-3">
-          <Button variant="outline" size="sm" onClick={onClose}>
-            Close
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => onUse(template)}
-            className="bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
-          >
-            Use Template
-            <ArrowRight className="h-3.5 w-3.5" />
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function TemplatesPage() {
   const navigate = useNavigate();
   const [templates, setTemplates] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [categoryFilter, setCategoryFilter] = useState('ALL');
-  const [previewTemplate, setPreviewTemplate] = useState(null);
 
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newTitle, setNewTitle] = useState('');
@@ -124,6 +57,10 @@ export function TemplatesPage() {
 
   const handleUseTemplate = (tpl) => {
     navigate(`/new?mode=template&templateId=${encodeURIComponent(tpl.id)}`);
+  };
+
+  const handleViewTemplate = (tpl) => {
+    navigate(`/templates/read/${encodeURIComponent(tpl.id)}`);
   };
 
   const handleCreateTemplate = async (e) => {
@@ -237,21 +174,11 @@ export function TemplatesPage() {
                     size="sm"
                     variant="ghost"
                     className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
-                    onClick={() => setPreviewTemplate(tpl)}
-                    title="View template"
+                    onClick={() => handleViewTemplate(tpl)}
+                    title="View template in reading mode"
                   >
                     <Eye className="h-3.5 w-3.5" />
                     View
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
-                    onClick={() => setPreviewTemplate(tpl)}
-                    title="Open template preview"
-                  >
-                    <BookOpen className="h-3.5 w-3.5" />
-                    Open
                   </Button>
                   {!tpl.isBuiltIn && (
                     <Button
@@ -279,13 +206,6 @@ export function TemplatesPage() {
           ))}
         </div>
       )}
-
-      {/* View / Open Template Modal */}
-      <TemplatePreviewModal
-        template={previewTemplate}
-        onClose={() => setPreviewTemplate(null)}
-        onUse={handleUseTemplate}
-      />
 
       {/* Create Custom Template Modal */}
       {showCreateModal && (

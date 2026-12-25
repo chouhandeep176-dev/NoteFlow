@@ -2,6 +2,7 @@ import { Router } from 'express';
 import {
   archiveNotebook,
   createNotebook,
+  getDashboardSummary,
   getNotebookById,
   listNotebooks,
   restoreNotebook,
@@ -17,6 +18,7 @@ const router = Router();
 router.use(requireAuth);
 
 router.get('/', listNotebooks);
+router.get('/dashboard', getDashboardSummary);
 router.post('/', createNotebook);
 router.get('/:id', getNotebookById);
 router.patch('/:id', updateNotebook);

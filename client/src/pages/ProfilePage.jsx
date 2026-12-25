@@ -2,22 +2,17 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Check,
-  CheckCircle2,
   GraduationCap,
   Loader2,
   LogOut,
-  MailCheck,
   Moon,
   Palette,
   Pencil,
-  ShieldCheck,
-  Sparkles,
   Sun,
   User,
   X,
 } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -25,12 +20,6 @@ import { useAppStore } from '@/store/useAppStore';
 import { useAuthStore } from '@/store/useAuthStore';
 import { authService } from '@/services/authService';
 import { cn } from '@/lib/utils';
-
-const AI_TONE_OPTIONS = [
-  { id: 'academic', label: 'Academic Concise' },
-  { id: 'concise', label: 'Quick Bullet Summary' },
-  { id: 'detailed', label: 'Step-by-Step Detailed' },
-];
 
 export function ProfilePage() {
   const navigate = useNavigate();
@@ -41,12 +30,10 @@ export function ProfilePage() {
   const [name, setName] = useState(user?.name || '');
   const [major, setMajor] = useState(user?.major || 'Student');
   const [bio, setBio] = useState(user?.bio || '');
-  const [aiTone, setAiTone] = useState(user?.aiTone || 'academic');
 
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [saveSuccess, setSaveSuccess] = useState('');
-  const [verifyNotice, setVerifyNotice] = useState('');
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   useEffect(() => {
@@ -54,7 +41,6 @@ export function ProfilePage() {
       setName(user.name || '');
       setMajor(user.major || 'Student');
       setBio(user.bio || '');
-      setAiTone(user.aiTone || 'academic');
     }
   }, [user, isEditing]);
 
@@ -68,7 +54,6 @@ export function ProfilePage() {
     setName(user?.name || '');
     setMajor(user?.major || 'Student');
     setBio(user?.bio || '');
-    setAiTone(user?.aiTone || 'academic');
     setSaveError('');
     setIsEditing(false);
   };
@@ -89,7 +74,6 @@ export function ProfilePage() {
         name: name.trim(),
         major: major.trim() || 'Student',
         bio: bio.trim(),
-        aiTone,
       });
       if (res.user) {
         setUser(res.user);
@@ -109,15 +93,6 @@ export function ProfilePage() {
     navigate('/login', { replace: true });
   };
 
-  const handleResendVerification = async () => {
-    try {
-      const res = await authService.resendVerification();
-      setVerifyNotice(res.message || 'Verification email sent.');
-    } catch (err) {
-      setVerifyNotice(err.response?.data?.message || 'Could not send email.');
-    }
-  };
-
   const initials = (user?.name || 'S')
     .split(' ')
     .map((p) => p[0])
@@ -134,7 +109,7 @@ export function ProfilePage() {
             Profile &amp; Settings
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Manage your student identity, study preferences, and workspace appearance.
+            Manage your student identity and workspace appearance.
           </p>
         </div>
 
@@ -288,117 +263,40 @@ export function ProfilePage() {
         </CardContent>
       </Card>
 
-      {/* Section 2: Appearance & AI Study Preferences */}
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card className="border-[#85A6B1]/30">
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Palette className="h-4 w-4 text-[#8BD7D1]" />
-              Appearance
-            </CardTitle>
-            <CardDescription>
-              Switch between NoteFlow light and dark themes.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-3">
-            <Button
-              type="button"
-              variant={theme === 'light' ? 'default' : 'outline'}
-              onClick={() => setTheme('light')}
-              className={cn(
-                theme === 'light' && 'bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90'
-              )}
-            >
-              <Sun className="h-4 w-4" />
-              Light Theme
-            </Button>
-            <Button
-              type="button"
-              variant={theme === 'dark' ? 'default' : 'outline'}
-              onClick={() => setTheme('dark')}
-              className={cn(
-                theme === 'dark' && 'bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90'
-              )}
-            >
-              <Moon className="h-4 w-4" />
-              Dark Theme
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card className="border-[#85A6B1]/30">
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-[#8BD7D1]" />
-              AI Study Preferences
-            </CardTitle>
-            <CardDescription>
-              {isEditing
-                ? 'Select your default AI response style.'
-                : 'Default tone used for AI note actions.'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {AI_TONE_OPTIONS.map((opt) => {
-              const active = aiTone === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  disabled={!isEditing}
-                  onClick={() => isEditing && setAiTone(opt.id)}
-                  className={cn(
-                    'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-                    active
-                      ? 'border-[#8BD7D1] bg-[#CAEDDE]/50 text-[#414A50] dark:bg-[#414A50] dark:text-[#CAEDDE]'
-                      : 'bg-background text-muted-foreground',
-                    !isEditing && 'cursor-default opacity-80'
-                  )}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Section 3: Account Security & Verification */}
+      {/* Section 2: Appearance */}
       <Card className="border-[#85A6B1]/30">
         <CardHeader>
           <CardTitle className="text-base flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[#8BD7D1]" />
-            Account &amp; Security
+            <Palette className="h-4 w-4 text-[#8BD7D1]" />
+            Appearance
           </CardTitle>
           <CardDescription>
-            Email verification status and session protection details.
+            Switch between NoteFlow light and dark themes.
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
-            {user?.isEmailVerified ? (
-              <Badge className="gap-1.5 bg-[#CAEDDE] text-[#414A50] border-[#8BD7D1]">
-                <CheckCircle2 className="h-3.5 w-3.5" />
-                Email Verified
-              </Badge>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline">Email Unverified</Badge>
-                <Button size="sm" variant="outline" onClick={handleResendVerification}>
-                  <MailCheck className="h-3.5 w-3.5" />
-                  Resend Verification
-                </Button>
-              </div>
+        <CardContent className="flex flex-wrap gap-3">
+          <Button
+            type="button"
+            variant={theme === 'light' ? 'default' : 'outline'}
+            onClick={() => setTheme('light')}
+            className={cn(
+              theme === 'light' && 'bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90'
             )}
-            {verifyNotice && (
-              <p className="text-xs font-medium text-[#414A50] dark:text-[#8BD7D1]">
-                {verifyNotice}
-              </p>
+          >
+            <Sun className="h-4 w-4" />
+            Light Theme
+          </Button>
+          <Button
+            type="button"
+            variant={theme === 'dark' ? 'default' : 'outline'}
+            onClick={() => setTheme('dark')}
+            className={cn(
+              theme === 'dark' && 'bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90'
             )}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            Protected by HttpOnly JWT sessions, bcrypt hashing, and CSRF verification.
-          </p>
+          >
+            <Moon className="h-4 w-4" />
+            Dark Theme
+          </Button>
         </CardContent>
       </Card>
     </div>

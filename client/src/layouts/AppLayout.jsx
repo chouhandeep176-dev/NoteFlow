@@ -8,6 +8,7 @@ export function AppLayout() {
   const isFullBleedWorkspace =
     location.pathname.startsWith('/editor') ||
     location.pathname.startsWith('/read') ||
+    location.pathname.startsWith('/templates/read') ||
     location.pathname === '/ai-assistance';
 
   return (

@@ -79,6 +79,43 @@ export const listTemplates = asyncHandler(async (req, res) => {
   });
 });
 
+export const getTemplateById = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const builtIn = BUILTIN_TEMPLATES.find((t) => t.id === id);
+  if (builtIn) {
+    return res.status(200).json({
+      success: true,
+      template: {
+        ...builtIn,
+        _id: builtIn.id,
+        content: getTemplateTipTapDoc(builtIn.id, builtIn.title),
+      },
+    });
+  }
+
+  const custom = await Template.findOne({
+    _id: id,
+    userId: req.user._id,
+    isDeleted: false,
+  }).lean();
+
+  if (!custom) {
+    return res.status(404).json({
+      success: false,
+      message: 'Template not found.',
+    });
+  }
+
+  return res.status(200).json({
+    success: true,
+    template: {
+      ...custom,
+      id: custom._id.toString(),
+      isBuiltIn: false,
+    },
+  });
+});
+
 export const createTemplate = asyncHandler(async (req, res) => {
   const parsed = createTemplateSchema.safeParse(req.body);
   if (!parsed.success) {
