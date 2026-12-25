@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -61,75 +61,74 @@ export function ResetPasswordPage() {
 
   return (
     <AuthLayout
-      title="Set a new password"
+      badgeLabel="ACCOUNT RECOVERY"
+      title="Set new password."
       description="Choose a strong password for your NoteFlow account."
       footer={
-        <Link
-          to="/login"
-          className="font-semibold text-[#414A50] dark:text-[#8BD7D1] hover:underline"
-        >
+        <Link to="/login" className="font-semibold text-[#8BD7D1] hover:underline">
           Back to Sign In
         </Link>
       }
     >
       {done ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl bg-[#CAEDDE]/40 p-5 text-center">
-          <CheckCircle2 className="h-8 w-8 text-[#414A50]" />
-          <p className="text-sm font-medium text-[#414A50]">
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-[#8BD7D1]/40 bg-[#192025] p-5 text-center">
+          <CheckCircle2 className="h-8 w-8 text-[#8BD7D1]" />
+          <p className="text-sm font-medium text-[#CAEDDE]">
             Password updated! Redirecting to Sign In...
           </p>
         </div>
       ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           {serverError && (
-            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+            <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300">
               {serverError}
             </div>
           )}
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-[#414A50] dark:text-[#CAEDDE]">
+            <label className="text-xs font-medium text-[#CAEDDE]">
               New Password
             </label>
             <div className="relative">
               <Input
                 type={showPassword ? 'text' : 'password'}
                 placeholder="Min 8 chars, upper, lower & number"
-                className="pr-10"
+                className="h-10 pr-10 bg-[#192025] border-[#85A6B1]/30 text-white placeholder:text-[#85A6B1] focus-visible:ring-[#8BD7D1]"
                 {...register('password')}
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((prev) => !prev)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#85A6B1] hover:text-[#414A50]"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#85A6B1] hover:text-white"
               >
                 {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
             </div>
             {errors.password && (
-              <p className="text-xs text-destructive">{errors.password.message}</p>
+              <p className="text-xs text-red-400">{errors.password.message}</p>
             )}
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-[#414A50] dark:text-[#CAEDDE]">
+            <label className="text-xs font-medium text-[#CAEDDE]">
               Confirm New Password
             </label>
             <Input
               type={showPassword ? 'text' : 'password'}
               placeholder="Re-enter your new password"
+              className="h-10 bg-[#192025] border-[#85A6B1]/30 text-white placeholder:text-[#85A6B1] focus-visible:ring-[#8BD7D1]"
               {...register('confirmPassword')}
             />
             {errors.confirmPassword && (
-              <p className="text-xs text-destructive">{errors.confirmPassword.message}</p>
+              <p className="text-xs text-red-400">{errors.confirmPassword.message}</p>
             )}
           </div>
 
           <Button
             type="submit"
             disabled={isSubmitting}
-            className="w-full bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
+            className="w-full h-10 bg-[#8BD7D1] text-[#1b2328] font-semibold hover:bg-[#8BD7D1]/90"
           >
             {isSubmitting ? (
               <>
@@ -137,7 +136,10 @@ export function ResetPasswordPage() {
                 Updating password...
               </>
             ) : (
-              'Reset Password'
+              <>
+                Reset Password
+                <ArrowRight className="h-4 w-4" />
+              </>
             )}
           </Button>
         </form>

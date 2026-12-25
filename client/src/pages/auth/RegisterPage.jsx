@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -74,14 +74,15 @@ export function RegisterPage() {
 
   return (
     <AuthLayout
-      title="Create your NoteFlow account"
-      description="Organize your lectures and study smarter with AI."
+      badgeLabel="GET STARTED"
+      title="Create account."
+      description="Organize your lectures, templates, and study notes in one place."
       footer={
         <>
           Already have an account?{' '}
           <Link
             to="/login"
-            className="font-semibold text-[#414A50] dark:text-[#8BD7D1] hover:underline"
+            className="font-semibold text-[#8BD7D1] hover:underline"
           >
             Sign in
           </Link>
@@ -89,46 +90,55 @@ export function RegisterPage() {
       }
     >
       {serverError && (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+        <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300">
           {serverError}
         </div>
       )}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-[#414A50] dark:text-[#CAEDDE]">
+          <label className="text-xs font-medium text-[#CAEDDE]">
             Full Name
           </label>
-          <Input placeholder="Alex Morgan" {...register('name')} />
+          <Input
+            placeholder="Alex Morgan"
+            className="h-10 bg-[#192025] border-[#85A6B1]/30 text-white placeholder:text-[#85A6B1] focus-visible:ring-[#8BD7D1]"
+            {...register('name')}
+          />
           {errors.name && (
-            <p className="text-xs text-destructive">{errors.name.message}</p>
+            <p className="text-xs text-red-400">{errors.name.message}</p>
           )}
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-[#414A50] dark:text-[#CAEDDE]">
+          <label className="text-xs font-medium text-[#CAEDDE]">
             Email Address
           </label>
           <Input
             type="email"
             autoComplete="email"
-            placeholder="alex.morgan@university.edu"
+            placeholder="you@example.com"
+            className="h-10 bg-[#192025] border-[#85A6B1]/30 text-white placeholder:text-[#85A6B1] focus-visible:ring-[#8BD7D1]"
             {...register('email')}
           />
           {errors.email && (
-            <p className="text-xs text-destructive">{errors.email.message}</p>
+            <p className="text-xs text-red-400">{errors.email.message}</p>
           )}
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-[#414A50] dark:text-[#CAEDDE]">
+          <label className="text-xs font-medium text-[#CAEDDE]">
             Field of Study <span className="text-[#85A6B1]">(optional)</span>
           </label>
-          <Input placeholder="B.S. Computer Science" {...register('major')} />
+          <Input
+            placeholder="B.S. Computer Science"
+            className="h-10 bg-[#192025] border-[#85A6B1]/30 text-white placeholder:text-[#85A6B1] focus-visible:ring-[#8BD7D1]"
+            {...register('major')}
+          />
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-[#414A50] dark:text-[#CAEDDE]">
+          <label className="text-xs font-medium text-[#CAEDDE]">
             Password
           </label>
           <div className="relative">
@@ -136,42 +146,43 @@ export function RegisterPage() {
               type={showPassword ? 'text' : 'password'}
               autoComplete="new-password"
               placeholder="Min 8 chars, upper, lower & number"
-              className="pr-10"
+              className="h-10 pr-10 bg-[#192025] border-[#85A6B1]/30 text-white placeholder:text-[#85A6B1] focus-visible:ring-[#8BD7D1]"
               {...register('password')}
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#85A6B1] hover:text-[#414A50] dark:hover:text-[#CAEDDE]"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#85A6B1] hover:text-white"
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
           {errors.password && (
-            <p className="text-xs text-destructive">{errors.password.message}</p>
+            <p className="text-xs text-red-400">{errors.password.message}</p>
           )}
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-[#414A50] dark:text-[#CAEDDE]">
+          <label className="text-xs font-medium text-[#CAEDDE]">
             Confirm Password
           </label>
           <Input
             type={showPassword ? 'text' : 'password'}
             autoComplete="new-password"
             placeholder="Re-enter your password"
+            className="h-10 bg-[#192025] border-[#85A6B1]/30 text-white placeholder:text-[#85A6B1] focus-visible:ring-[#8BD7D1]"
             {...register('confirmPassword')}
           />
           {errors.confirmPassword && (
-            <p className="text-xs text-destructive">{errors.confirmPassword.message}</p>
+            <p className="text-xs text-red-400">{errors.confirmPassword.message}</p>
           )}
         </div>
 
         <Button
           type="submit"
           disabled={isSubmitting}
-          className="w-full bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
+          className="w-full h-10 bg-[#8BD7D1] text-[#1b2328] font-semibold hover:bg-[#8BD7D1]/90"
         >
           {isSubmitting ? (
             <>
@@ -179,7 +190,10 @@ export function RegisterPage() {
               Creating account...
             </>
           ) : (
-            'Create Account'
+            <>
+              Create Account
+              <ArrowRight className="h-4 w-4" />
+            </>
           )}
         </Button>
       </form>

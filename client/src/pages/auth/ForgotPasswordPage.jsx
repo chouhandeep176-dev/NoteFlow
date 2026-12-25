@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CheckCircle2, Loader2 } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Loader2, Mail } from 'lucide-react';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,50 +40,50 @@ export function ForgotPasswordPage() {
 
   return (
     <AuthLayout
-      title="Forgot your password?"
-      description="Enter your email and we'll send you a secure reset link."
+      badgeLabel="ACCOUNT RECOVERY"
+      title="Forgot password?"
+      description="Enter your email address and we'll send you a secure reset link."
       footer={
-        <Link
-          to="/login"
-          className="font-semibold text-[#414A50] dark:text-[#8BD7D1] hover:underline"
-        >
+        <Link to="/login" className="font-semibold text-[#8BD7D1] hover:underline">
           Back to Sign In
         </Link>
       }
     >
       {submittedMessage ? (
-        <div className="flex flex-col items-center gap-3 rounded-xl bg-[#CAEDDE]/40 dark:bg-[#414A50]/50 p-5 text-center">
-          <CheckCircle2 className="h-8 w-8 text-[#414A50] dark:text-[#8BD7D1]" />
-          <p className="text-sm font-medium text-[#414A50] dark:text-[#CAEDDE]">
-            {submittedMessage}
-          </p>
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-[#8BD7D1]/40 bg-[#192025] p-5 text-center">
+          <CheckCircle2 className="h-8 w-8 text-[#8BD7D1]" />
+          <p className="text-sm font-medium text-[#CAEDDE]">{submittedMessage}</p>
         </div>
       ) : (
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           {serverError && (
-            <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+            <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300">
               {serverError}
             </div>
           )}
 
           <div className="space-y-1.5">
-            <label className="text-xs font-medium text-[#414A50] dark:text-[#CAEDDE]">
+            <label className="text-xs font-medium text-[#CAEDDE]">
               Email Address
             </label>
-            <Input
-              type="email"
-              placeholder="alex.morgan@university.edu"
-              {...register('email')}
-            />
+            <div className="relative">
+              <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#85A6B1]" />
+              <Input
+                type="email"
+                placeholder="you@example.com"
+                className="h-10 pl-9 bg-[#192025] border-[#85A6B1]/30 text-white placeholder:text-[#85A6B1] focus-visible:ring-[#8BD7D1]"
+                {...register('email')}
+              />
+            </div>
             {errors.email && (
-              <p className="text-xs text-destructive">{errors.email.message}</p>
+              <p className="text-xs text-red-400">{errors.email.message}</p>
             )}
           </div>
 
           <Button
             type="submit"
             disabled={isSubmitting}
-            className="w-full bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
+            className="w-full h-10 bg-[#8BD7D1] text-[#1b2328] font-semibold hover:bg-[#8BD7D1]/90"
           >
             {isSubmitting ? (
               <>
@@ -91,7 +91,10 @@ export function ForgotPasswordPage() {
                 Sending link...
               </>
             ) : (
-              'Send Reset Link'
+              <>
+                Send Reset Link
+                <ArrowRight className="h-4 w-4" />
+              </>
             )}
           </Button>
         </form>

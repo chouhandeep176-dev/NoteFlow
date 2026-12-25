@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Loader2, Mail } from 'lucide-react';
 import { AuthLayout } from '@/components/auth/AuthLayout';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -60,14 +60,14 @@ export function LoginPage() {
 
   return (
     <AuthLayout
-      title="Welcome back"
-      description="Sign in to access your NoteFlow notebooks and AI study tools."
+      title="Welcome back."
+      description="Sign in to return to your notebooks and pick up where you left off."
       footer={
         <>
           Don&apos;t have an account?{' '}
           <Link
             to="/register"
-            className="font-semibold text-[#414A50] dark:text-[#8BD7D1] hover:underline"
+            className="font-semibold text-[#8BD7D1] hover:underline"
           >
             Create one
           </Link>
@@ -75,35 +75,39 @@ export function LoginPage() {
       }
     >
       {serverError && (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+        <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300">
           {serverError}
         </div>
       )}
 
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <div className="space-y-1.5">
-          <label className="text-xs font-medium text-[#414A50] dark:text-[#CAEDDE]">
-            Email Address
+          <label className="text-xs font-medium text-[#CAEDDE]">
+            Email address
           </label>
-          <Input
-            type="email"
-            autoComplete="email"
-            placeholder="alex.morgan@university.edu"
-            {...register('email')}
-          />
+          <div className="relative">
+            <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#85A6B1]" />
+            <Input
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              className="h-10 pl-9 bg-[#192025] border-[#85A6B1]/30 text-white placeholder:text-[#85A6B1] focus-visible:ring-[#8BD7D1]"
+              {...register('email')}
+            />
+          </div>
           {errors.email && (
-            <p className="text-xs text-destructive">{errors.email.message}</p>
+            <p className="text-xs text-red-400">{errors.email.message}</p>
           )}
         </div>
 
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <label className="text-xs font-medium text-[#414A50] dark:text-[#CAEDDE]">
+            <label className="text-xs font-medium text-[#CAEDDE]">
               Password
             </label>
             <Link
               to="/forgot-password"
-              className="text-xs font-medium text-[#85A6B1] hover:text-[#414A50] dark:hover:text-[#8BD7D1]"
+              className="text-xs font-medium text-[#8BD7D1] hover:underline"
             >
               Forgot password?
             </Link>
@@ -113,27 +117,27 @@ export function LoginPage() {
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
               placeholder="Enter your password"
-              className="pr-10"
+              className="h-10 pr-10 bg-[#192025] border-[#85A6B1]/30 text-white placeholder:text-[#85A6B1] focus-visible:ring-[#8BD7D1]"
               {...register('password')}
             />
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
               aria-label={showPassword ? 'Hide password' : 'Show password'}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#85A6B1] hover:text-[#414A50] dark:hover:text-[#CAEDDE]"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#85A6B1] hover:text-white"
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
           </div>
           {errors.password && (
-            <p className="text-xs text-destructive">{errors.password.message}</p>
+            <p className="text-xs text-red-400">{errors.password.message}</p>
           )}
         </div>
 
-        <label className="flex items-center gap-2 text-xs text-[#414A50] dark:text-[#CAEDDE] cursor-pointer select-none">
+        <label className="flex items-center gap-2 text-xs text-[#85A6B1] cursor-pointer select-none">
           <input
             type="checkbox"
-            className="h-4 w-4 rounded border-[#85A6B1] accent-[#414A50]"
+            className="h-4 w-4 rounded border-[#85A6B1]/50 bg-[#192025] accent-[#8BD7D1]"
             {...register('rememberMe')}
           />
           <span>Remember me for 30 days</span>
@@ -142,7 +146,7 @@ export function LoginPage() {
         <Button
           type="submit"
           disabled={isSubmitting}
-          className="w-full bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
+          className="w-full h-10 bg-[#8BD7D1] text-[#1b2328] font-semibold hover:bg-[#8BD7D1]/90"
         >
           {isSubmitting ? (
             <>
@@ -150,7 +154,10 @@ export function LoginPage() {
               Signing in...
             </>
           ) : (
-            'Sign In'
+            <>
+              Sign in
+              <ArrowRight className="h-4 w-4" />
+            </>
           )}
         </Button>
       </form>
