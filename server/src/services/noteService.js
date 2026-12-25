@@ -228,7 +228,32 @@ export async function listUserNotebooksPaginated(userId, query = {}) {
     Notebook.countDocuments(filter),
   ]);
 
-  return { items, pagination: buildPaginationMeta({ page, limit, total }) };
+  const notebookIds = items.map((nb) => nb._id);
+  const notes = notebookIds.length
+    ? await Note.find({
+        notebookId: { $in: notebookIds },
+        userId,
+        isDeleted: false,
+      })
+        .sort({ isPinned: -1, updatedAt: -1 })
+        .select('notebookId pages')
+        .lean()
+    : [];
+
+  const firstPageByNotebook = new Map();
+  for (const n of notes) {
+    const key = n.notebookId.toString();
+    if (!firstPageByNotebook.has(key) && Array.isArray(n.pages) && n.pages.length > 0) {
+      firstPageByNotebook.set(key, n.pages[0].pageId?.toString() || null);
+    }
+  }
+
+  const enrichedItems = items.map((nb) => ({
+    ...nb,
+    firstPageId: firstPageByNotebook.get(nb._id.toString()) || null,
+  }));
+
+  return { items: enrichedItems, pagination: buildPaginationMeta({ page, limit, total }) };
 }
 
 export async function listUserNotesPaginated(userId, query = {}) {

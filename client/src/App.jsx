@@ -9,6 +9,7 @@ import { NewNotePage } from '@/pages/NewNotePage';
 import { AiAssistancePage } from '@/pages/AiAssistancePage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { NoteEditorPage } from '@/pages/NoteEditorPage';
+import { NotebookReaderPage } from '@/pages/NotebookReaderPage';
 import { TrashPage } from '@/pages/TrashPage';
 import { ArchivePage } from '@/pages/ArchivePage';
 import { LoginPage } from '@/pages/auth/LoginPage';
@@ -40,6 +41,7 @@ export function App() {
 
         {/* Protected Workspace Routes */}
         <Route element={<ProtectedRoute />}>
+          <Route path="/read/:notebookId" element={<NotebookReaderPage />} />
           <Route element={<AppLayout />}>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/notes" element={<AllNotesPage />} />

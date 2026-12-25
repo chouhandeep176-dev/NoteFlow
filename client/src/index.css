@@ -108,3 +108,50 @@
 .ProseMirror code {
   @apply bg-[#CAEDDE]/50 dark:bg-[#414A50] px-1.5 py-0.5 rounded font-mono text-xs;
 }
+
+/* Syntax Highlighting (Lowlight / Highlight.js tokens) */
+.notegenius-codeblock .hljs-comment,
+.notegenius-codeblock .hljs-quote {
+  color: #8b949e;
+  font-style: italic;
+}
+
+.notegenius-codeblock .hljs-keyword,
+.notegenius-codeblock .hljs-selector-tag,
+.notegenius-codeblock .hljs-subst {
+  color: #ff7b72;
+  font-weight: 500;
+}
+
+.notegenius-codeblock .hljs-string,
+.notegenius-codeblock .hljs-doctag,
+.notegenius-codeblock .hljs-regexp {
+  color: #a5d6ff;
+}
+
+.notegenius-codeblock .hljs-number,
+.notegenius-codeblock .hljs-literal,
+.notegenius-codeblock .hljs-variable,
+.notegenius-codeblock .hljs-template-variable,
+.notegenius-codeblock .hljs-tag .hljs-attr {
+  color: #79c0ff;
+}
+
+.notegenius-codeblock .hljs-title,
+.notegenius-codeblock .hljs-section,
+.notegenius-codeblock .hljs-selector-id,
+.notegenius-codeblock .hljs-function .hljs-title {
+  color: #d2a8ff;
+}
+
+.notegenius-codeblock .hljs-type,
+.notegenius-codeblock .hljs-class .hljs-title,
+.notegenius-codeblock .hljs-built_in {
+  color: #ffa657;
+}
+
+.notegenius-codeblock .hljs-meta,
+.notegenius-codeblock .hljs-symbol,
+.notegenius-codeblock .hljs-bullet {
+  color: #8bd7d1;
+}

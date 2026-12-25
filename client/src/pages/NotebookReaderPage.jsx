@@ -1,0 +1,200 @@
+import { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
+import { useEditor, EditorContent } from '@tiptap/react';
+import { BookOpen, Loader2, Sparkles } from 'lucide-react';
+import { getTipTapExtensions } from '@/lib/tiptap';
+import { notebookService } from '@/services/notebookService';
+import { cn } from '@/lib/utils';
+
+export function NotebookReaderPage() {
+  const { notebookId } = useParams();
+  const [notebook, setNotebook] = useState(null);
+  const [pages, setPages] = useState([]);
+  const [activePageId, setActivePageId] = useState(null);
+  const [activePage, setActivePage] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isPageLoading, setIsPageLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const editor = useEditor({
+    extensions: getTipTapExtensions(''),
+    content: '',
+    editable: false,
+  });
+
+  useEffect(() => {
+    let active = true;
+    setIsLoading(true);
+    notebookService
+      .getNotebookById(notebookId)
+      .then((res) => {
+        if (!active) return;
+        setNotebook(res.notebook);
+        const extracted = (res.notes || []).flatMap((n) =>
+          (n.pages || []).map((ref) => ref.pageId).filter(Boolean)
+        );
+        setPages(extracted);
+        if (extracted.length > 0) {
+          setActivePageId(extracted[0]._id);
+        }
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(err.response?.data?.message || 'Unable to load notebook.');
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [notebookId]);
+
+  useEffect(() => {
+    if (!activePageId) return;
+    let active = true;
+    setIsPageLoading(true);
+    notebookService
+      .getPageById(activePageId)
+      .then((res) => {
+        if (!active) return;
+        setActivePage(res.page);
+        if (editor && res.page?.content) {
+          editor.commands.setContent(res.page.content);
+        }
+      })
+      .finally(() => {
+        if (active) setIsPageLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activePageId, editor]);
+
+  if (isLoading) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-background">
+        <Loader2 className="h-7 w-7 animate-spin text-[#8BD7D1]" />
+      </div>
+    );
+  }
+
+  if (error || !notebook) {
+    return (
+      <div className="flex h-screen items-center justify-center bg-background p-6">
+        <div className="rounded-xl border bg-card p-6 text-center max-w-md">
+          <p className="text-sm font-medium text-destructive">
+            {error || 'Notebook not found.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-screen flex-col bg-background text-foreground">
+      {/* Minimal Read-Only Header */}
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-[#85A6B1]/30 bg-card px-4 lg:px-6">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#414A50] text-[#8BD7D1]">
+            <Sparkles className="h-4 w-4" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="truncate text-sm font-bold text-[#414A50] dark:text-[#CAEDDE]">
+              {notebook.title}
+            </h1>
+            {notebook.description && (
+              <p className="truncate text-xs text-[#85A6B1]">{notebook.description}</p>
+            )}
+          </div>
+        </div>
+
+        <span className="rounded-full border border-[#8BD7D1]/50 bg-[#CAEDDE]/40 dark:bg-[#414A50] px-3 py-1 text-xs font-medium text-[#414A50] dark:text-[#CAEDDE]">
+          Reading Mode
+        </span>
+      </header>
+
+      {/* Main Content: Page Navigation + Read-Only Canvas */}
+      <div className="flex flex-1 min-h-0 overflow-hidden">
+        {/* Left Slide Navigation */}
+        <aside className="w-60 shrink-0 border-r bg-card/40 overflow-y-auto p-3 space-y-2 hidden sm:block">
+          <div className="flex items-center gap-2 px-1 pb-2 text-xs font-semibold uppercase tracking-wider text-[#85A6B1]">
+            <BookOpen className="h-3.5 w-3.5" />
+            <span>Pages ({pages.length})</span>
+          </div>
+
+          {pages.map((pg, idx) => {
+            const isSelected = pg._id === activePageId;
+            return (
+              <button
+                key={pg._id}
+                type="button"
+                onClick={() => setActivePageId(pg._id)}
+                className={cn(
+                  'w-full rounded-xl border p-2.5 text-left transition-all',
+                  isSelected
+                    ? 'border-[#8BD7D1] bg-[#CAEDDE]/40 dark:bg-[#414A50] shadow-sm'
+                    : 'border-[#85A6B1]/25 bg-card hover:border-[#8BD7D1]/60'
+                )}
+              >
+                <div className="flex items-center justify-between mb-1">
+                  <span
+                    className={cn(
+                      'inline-flex h-5 min-w-[20px] items-center justify-center rounded px-1.5 text-[10px] font-bold',
+                      isSelected
+                        ? 'bg-[#414A50] text-[#8BD7D1]'
+                        : 'bg-secondary text-muted-foreground'
+                    )}
+                  >
+                    {idx + 1}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground">
+                    {pg.wordCount || 0}w
+                  </span>
+                </div>
+                <p className="truncate text-xs font-semibold">{pg.pageTitle}</p>
+              </button>
+            );
+          })}
+        </aside>
+
+        {/* Read-Only Document Area */}
+        <main className="flex-1 overflow-y-auto px-6 py-8 md:px-14">
+          {pages.length > 1 && (
+            <div className="mb-5 flex gap-2 overflow-x-auto pb-2 sm:hidden">
+              {pages.map((pg, idx) => (
+                <button
+                  key={pg._id}
+                  type="button"
+                  onClick={() => setActivePageId(pg._id)}
+                  className={cn(
+                    'shrink-0 rounded-lg border px-3 py-1.5 text-xs font-medium',
+                    pg._id === activePageId
+                      ? 'border-[#8BD7D1] bg-[#CAEDDE]/40 text-[#414A50]'
+                      : 'bg-card text-muted-foreground'
+                  )}
+                >
+                  {idx + 1}. {pg.pageTitle}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {isPageLoading ? (
+            <div className="flex h-48 items-center justify-center">
+              <Loader2 className="h-6 w-6 animate-spin text-[#8BD7D1]" />
+            </div>
+          ) : (
+            <article className="mx-auto max-w-3xl space-y-5">
+              <h2 className="text-3xl font-bold tracking-tight text-[#414A50] dark:text-[#CAEDDE]">
+                {activePage?.pageTitle}
+              </h2>
+              <EditorContent editor={editor} />
+            </article>
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

@@ -215,6 +215,33 @@ export function NoteEditorPage() {
     setAiPreview(null);
   };
 
+  const handleToggleCodeBlock = () => {
+    if (!editor) return;
+    if (editor.isActive('codeBlock')) {
+      editor.chain().focus().toggleCodeBlock().run();
+      return;
+    }
+
+    const { from, to, empty } = editor.state.selection;
+    if (empty) {
+      editor.chain().focus().setCodeBlock().run();
+      return;
+    }
+
+    const selectedText = editor.state.doc.textBetween(from, to, '\n');
+    editor
+      .chain()
+      .focus()
+      .insertContentAt(
+        { from, to },
+        {
+          type: 'codeBlock',
+          content: selectedText ? [{ type: 'text', text: selectedText }] : [],
+        }
+      )
+      .run();
+  };
+
   const ToolbarButton = ({ active, onClick, icon: Icon, label }) => (
     <button
       type="button"
@@ -313,14 +340,14 @@ export function NoteEditorPage() {
               size="sm"
               onClick={handleCreateNewPage}
               disabled={isCreatingPage}
-              className="w-full h-8 text-xs bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
+              className="w-full h-8 flex items-center justify-center gap-1.5 text-xs bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
             >
               {isCreatingPage ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
               ) : (
-                <Plus className="h-3.5 w-3.5" />
+                <Plus className="h-3.5 w-3.5 shrink-0" />
               )}
-              + New Page
+              <span>New Page</span>
             </Button>
           </div>
 
@@ -448,7 +475,7 @@ export function NoteEditorPage() {
                     icon={Code2}
                     label="Code Block"
                     active={editor.isActive('codeBlock')}
-                    onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+                    onClick={handleToggleCodeBlock}
                   />
                   <div className="mx-1 h-4 w-[1px] bg-border" />
                   <ToolbarButton

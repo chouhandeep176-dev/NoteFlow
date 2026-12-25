@@ -5,6 +5,7 @@ import {
   BookOpen,
   Check,
   Clock,
+  Eye,
   LayoutGrid,
   List,
   Loader2,
@@ -229,7 +230,10 @@ export function AllNotesPage() {
                   </CardContent>
                 ) : (
                   <>
-                    <Link to={`/notebooks/${nb._id}`} className="group flex-1">
+                    <Link
+                      to={nb.firstPageId ? `/editor/${nb.firstPageId}` : `/notebooks/${nb._id}`}
+                      className="group flex-1"
+                    >
                       <CardHeader>
                         <div className="flex items-center justify-between">
                           <span
@@ -251,12 +255,24 @@ export function AllNotesPage() {
                     </Link>
 
                     <CardContent className="pt-0 flex items-center justify-between border-t border-border/50 mt-2 pt-3">
-                      <Link
-                        to={`/notebooks/${nb._id}`}
-                        className="text-xs font-medium text-[#85A6B1] hover:text-[#414A50] dark:hover:text-[#8BD7D1]"
-                      >
-                        Open →
-                      </Link>
+                      <div className="flex items-center gap-3">
+                        <Link
+                          to={nb.firstPageId ? `/editor/${nb.firstPageId}` : `/notebooks/${nb._id}`}
+                          className="text-xs font-semibold text-[#414A50] dark:text-[#8BD7D1] hover:underline"
+                        >
+                          Open →
+                        </Link>
+                        <a
+                          href={`/read/${nb._id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#85A6B1] hover:text-[#414A50] dark:hover:text-[#CAEDDE]"
+                          title="Read-only view in new tab"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          View
+                        </a>
+                      </div>
                       <div className="flex items-center gap-1">
                         <Button
                           size="icon"
@@ -309,7 +325,10 @@ export function AllNotesPage() {
                   key={nb._id}
                   className="flex items-center justify-between gap-4 p-4 hover:bg-secondary/40 transition-colors"
                 >
-                  <Link to={`/notebooks/${nb._id}`} className="flex items-center gap-3 min-w-0 flex-1">
+                  <Link
+                    to={nb.firstPageId ? `/editor/${nb.firstPageId}` : `/notebooks/${nb._id}`}
+                    className="flex items-center gap-3 min-w-0 flex-1"
+                  >
                     <span
                       className="h-3 w-3 rounded-full shrink-0"
                       style={{ backgroundColor: nb.color || '#8BD7D1' }}
@@ -322,6 +341,16 @@ export function AllNotesPage() {
                     </div>
                   </Link>
                   <div className="flex items-center gap-1 shrink-0">
+                    <a
+                      href={`/read/${nb._id}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      title="Read-only view in new tab"
+                      aria-label="View notebook"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                    </a>
                     <Button
                       size="icon"
                       variant="ghost"
