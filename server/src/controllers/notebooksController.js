@@ -1,5 +1,6 @@
+import mongoose from 'mongoose';
 import { z } from 'zod';
-import { Notebook, Note, NotePage } from '../models/index.js';
+import { Notebook, Note, NotePage, Template } from '../models/index.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import {
   createNoteWithInitialPage,
@@ -123,8 +124,21 @@ export const createNotebook = asyncHandler(async (req, res) => {
   let resolvedPageTitle = 'Slide 1';
 
   if (mode === 'template') {
-    initialContent = getTemplateTipTapDoc(templateId, title);
-    resolvedPageTitle = 'Template Page';
+    if (templateId && mongoose.isValidObjectId(templateId)) {
+      const customTpl = await Template.findOne({
+        _id: templateId,
+        userId: req.user._id,
+        isDeleted: false,
+      }).lean();
+      if (customTpl?.content) {
+        initialContent = customTpl.content;
+        resolvedPageTitle = customTpl.title || 'Template Page';
+      }
+    }
+    if (!initialContent) {
+      initialContent = getTemplateTipTapDoc(templateId, title);
+      resolvedPageTitle = 'Template Page';
+    }
   } else if (mode === 'ai') {
     initialContent = await generateAiTipTapDoc({
       notebookTitle: title,
@@ -234,6 +248,23 @@ export const archiveNotebook = asyncHandler(async (req, res) => {
   if (!notebook) {
     return res.status(404).json({ success: false, message: 'Notebook not found.' });
   }
+
+  return res.status(200).json({ success: true, notebook });
+});
+
+export const togglePinNotebook = asyncHandler(async (req, res) => {
+  const notebook = await Notebook.findOne({
+    _id: req.params.id,
+    userId: req.user._id,
+    isDeleted: false,
+  });
+
+  if (!notebook) {
+    return res.status(404).json({ success: false, message: 'Notebook not found.' });
+  }
+
+  notebook.isPinned = !notebook.isPinned;
+  await notebook.save();
 
   return res.status(200).json({ success: true, notebook });
 });

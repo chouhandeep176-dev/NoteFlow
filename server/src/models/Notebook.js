@@ -36,6 +36,11 @@ const notebookSchema = new mongoose.Schema(
       trim: true,
       default: '#8BD7D1',
     },
+    isPinned: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
     isArchived: {
       type: Boolean,
       default: false,
@@ -60,7 +65,7 @@ const notebookSchema = new mongoose.Schema(
   }
 );
 
-notebookSchema.index({ userId: 1, isDeleted: 1, isArchived: 1, updatedAt: -1 });
+notebookSchema.index({ userId: 1, isDeleted: 1, isArchived: 1, isPinned: -1, updatedAt: -1 });
 notebookSchema.index({ userId: 1, title: 'text', description: 'text' });
 
 export const Notebook = mongoose.model('Notebook', notebookSchema);

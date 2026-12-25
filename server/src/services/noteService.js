@@ -224,7 +224,11 @@ export async function listUserNotebooksPaginated(userId, query = {}) {
   };
 
   const [items, total] = await Promise.all([
-    Notebook.find(filter).sort({ updatedAt: -1 }).skip(skip).limit(limit).lean(),
+    Notebook.find(filter)
+      .sort({ isPinned: -1, updatedAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean(),
     Notebook.countDocuments(filter),
   ]);
 

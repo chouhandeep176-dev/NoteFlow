@@ -3,6 +3,7 @@ import authRoutes from './authRoutes.js';
 import notebooksRoutes from './notebooksRoutes.js';
 import pagesRoutes from './pagesRoutes.js';
 import aiRoutes from './aiRoutes.js';
+import templatesRoutes from './templatesRoutes.js';
 
 const router = Router();
 
@@ -17,5 +18,6 @@ router.use('/auth', authRoutes);
 router.use('/notebooks', notebooksRoutes);
 router.use('/pages', pagesRoutes);
 router.use('/ai', aiRoutes);
+router.use('/templates', templatesRoutes);
 
 export default router;

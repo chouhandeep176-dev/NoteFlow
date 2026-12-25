@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEditor, EditorContent } from '@tiptap/react';
 import {
   ArrowRight,
+  Eye,
   FilePlus2,
   LayoutTemplate,
   Loader2,
@@ -13,8 +15,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { NOTE_TEMPLATES } from '@/data/mockNotes';
+import { getTipTapExtensions } from '@/lib/tiptap';
 import { notebookService } from '@/services/notebookService';
+import { templateService } from '@/services/templateService';
 import { useNotebookStore } from '@/store/useNotebookStore';
 import { cn } from '@/lib/utils';
 
@@ -24,24 +27,60 @@ export function NewNotePage() {
   const addNotebook = useNotebookStore((s) => s.addNotebook);
 
   const initialMode = searchParams.get('mode');
+  const initialTemplateId = searchParams.get('templateId');
+
   const [mode, setMode] = useState(
     initialMode === 'template' || initialMode === 'ai' ? initialMode : 'blank'
   );
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [selectedTemplate, setSelectedTemplate] = useState(NOTE_TEMPLATES[0].id);
-  const [aiPrompt, setAiPrompt] = useState('');
 
+  const [templates, setTemplates] = useState([]);
+  const [selectedTemplate, setSelectedTemplate] = useState(initialTemplateId || 'tpl-lecture');
+  const [showPreview, setShowPreview] = useState(false);
+
+  const [aiPrompt, setAiPrompt] = useState('');
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [isCreating, setIsCreating] = useState(false);
+
+  const previewEditor = useEditor({
+    extensions: getTipTapExtensions(''),
+    content: '',
+    editable: false,
+  });
 
   useEffect(() => {
     const m = searchParams.get('mode');
     if (m === 'blank' || m === 'ai' || m === 'template') {
       setMode(m);
     }
+    const tplId = searchParams.get('templateId');
+    if (tplId) {
+      setSelectedTemplate(tplId);
+    }
   }, [searchParams]);
+
+  useEffect(() => {
+    if (mode !== 'template' || templates.length > 0) return;
+    templateService
+      .listTemplates()
+      .then((list) => {
+        setTemplates(list);
+        if (list.length > 0 && !list.some((t) => t.id === selectedTemplate)) {
+          setSelectedTemplate(list[0].id);
+        }
+      })
+      .catch(() => {});
+  }, [mode, templates.length, selectedTemplate]);
+
+  const activeTemplateObj = templates.find((t) => t.id === selectedTemplate);
+
+  useEffect(() => {
+    if (previewEditor && activeTemplateObj?.content && showPreview) {
+      previewEditor.commands.setContent(activeTemplateObj.content);
+    }
+  }, [previewEditor, activeTemplateObj, showPreview]);
 
   const handleModeChange = (nextMode) => {
     setMode(nextMode);
@@ -166,7 +205,7 @@ export function NewNotePage() {
         </div>
       </div>
 
-      {/* Notebook Creation Form (Title* & Description* only) */}
+      {/* Notebook Creation Form (Title* & Description*) */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
@@ -226,12 +265,33 @@ export function NewNotePage() {
             </div>
 
             {mode === 'template' && (
-              <div className="space-y-2 pt-1">
-                <label className="text-xs font-medium text-muted-foreground">
-                  Select a Study Template
-                </label>
+              <div className="space-y-3 pt-1">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-medium text-muted-foreground">
+                    Select a Template
+                  </label>
+                  <div className="flex items-center gap-3">
+                    {activeTemplateObj && (
+                      <button
+                        type="button"
+                        onClick={() => setShowPreview((v) => !v)}
+                        className="inline-flex items-center gap-1 text-xs font-medium text-[#414A50] dark:text-[#8BD7D1] hover:underline"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        {showPreview ? 'Hide Preview' : 'Preview Selected'}
+                      </button>
+                    )}
+                    <Link
+                      to="/templates"
+                      className="text-xs font-medium text-[#85A6B1] hover:text-[#414A50] dark:hover:text-[#CAEDDE]"
+                    >
+                      View All Templates →
+                    </Link>
+                  </div>
+                </div>
+
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {NOTE_TEMPLATES.map((tpl) => (
+                  {templates.map((tpl) => (
                     <button
                       key={tpl.id}
                       type="button"
@@ -244,16 +304,27 @@ export function NewNotePage() {
                           : 'hover:bg-secondary/50'
                       )}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-semibold">{tpl.title}</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold truncate">{tpl.title}</span>
                         <Badge variant="outline">{tpl.category}</Badge>
                       </div>
-                      <p className="mt-1.5 text-xs text-muted-foreground">
+                      <p className="mt-1.5 text-xs text-muted-foreground line-clamp-2">
                         {tpl.description}
                       </p>
                     </button>
                   ))}
                 </div>
+
+                {showPreview && activeTemplateObj && (
+                  <div className="rounded-xl border border-[#8BD7D1]/60 bg-background/80 p-4 animate-fade-in">
+                    <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-[#85A6B1]">
+                      Template Preview — {activeTemplateObj.title}
+                    </p>
+                    <div className="max-h-56 overflow-y-auto pr-2">
+                      <EditorContent editor={previewEditor} />
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

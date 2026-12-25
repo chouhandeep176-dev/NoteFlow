@@ -43,6 +43,11 @@ export const notebookService = {
     return data;
   },
 
+  async togglePinNotebook(id) {
+    const { data } = await apiClient.patch(`/notebooks/${id}/pin`);
+    return data;
+  },
+
   async createPage(payload) {
     const { data } = await apiClient.post('/pages', payload);
     return data;

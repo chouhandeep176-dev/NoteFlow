@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { notebookService } from '@/services/notebookService';
 import { useNotebookStore } from '@/store/useNotebookStore';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { cn } from '@/lib/utils';
 
 export function AllNotesPage() {
@@ -37,6 +38,7 @@ export function AllNotesPage() {
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [busyId, setBusyId] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [actionError, setActionError] = useState('');
 
   useEffect(() => {
@@ -100,14 +102,20 @@ export function AllNotesPage() {
     }
   };
 
-  const handleDelete = async (e, id) => {
+  const requestDelete = (e, nb) => {
     e.preventDefault();
     e.stopPropagation();
-    setBusyId(id);
+    setDeleteTarget(nb);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setBusyId(deleteTarget._id);
     setActionError('');
     try {
-      await notebookService.deleteNotebook(id);
-      removeNotebookFromStore(id);
+      await notebookService.deleteNotebook(deleteTarget._id);
+      removeNotebookFromStore(deleteTarget._id);
+      setDeleteTarget(null);
     } catch (err) {
       setActionError(err.response?.data?.message || 'Failed to move notebook to Trash.');
     } finally {
@@ -296,7 +304,7 @@ export function AllNotesPage() {
                           size="icon"
                           variant="ghost"
                           className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                          onClick={(e) => handleDelete(e, nb._id)}
+                          onClick={(e) => requestDelete(e, nb)}
                           disabled={isBusy}
                           title="Move to Trash"
                           aria-label="Move to Trash"
@@ -369,7 +377,7 @@ export function AllNotesPage() {
                       size="icon"
                       variant="ghost"
                       className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                      onClick={(e) => handleDelete(e, nb._id)}
+                      onClick={(e) => requestDelete(e, nb)}
                       disabled={isBusy}
                       title="Move to Trash"
                     >
@@ -382,6 +390,15 @@ export function AllNotesPage() {
           </div>
         </Card>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Move Notebook to Trash?"
+        description={`"${deleteTarget?.title}" and its pages will be moved to Trash. You can restore it anytime from Trash.`}
+        isLoading={busyId === deleteTarget?._id}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+      />
     </div>
   );
 }

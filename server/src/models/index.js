@@ -8,3 +8,4 @@ export { NoteVersion } from './NoteVersion.js';
 export { AIConversation } from './AIConversation.js';
 export { AIMessage } from './AIMessage.js';
 export { UserSession } from './UserSession.js';
+export { Template } from './Template.js';

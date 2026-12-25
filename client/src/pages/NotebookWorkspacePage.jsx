@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { notebookService } from '@/services/notebookService';
 import { useNotebookStore } from '@/store/useNotebookStore';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 
 export function NotebookWorkspacePage() {
   const { notebookId } = useParams();
@@ -35,6 +36,7 @@ export function NotebookWorkspacePage() {
   const [editTitle, setEditTitle] = useState('');
   const [editDescription, setEditDescription] = useState('');
   const [isBusy, setIsBusy] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -191,7 +193,7 @@ export function NotebookWorkspacePage() {
             size="icon"
             variant="outline"
             className="h-8 w-8 text-[#85A6B1] hover:border-destructive/50 hover:text-destructive"
-            onClick={handleDelete}
+            onClick={() => setShowDeleteConfirm(true)}
             disabled={isBusy}
             title="Move to Trash"
             aria-label="Move to Trash"
@@ -316,6 +318,15 @@ export function NotebookWorkspacePage() {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={showDeleteConfirm}
+        title="Move Notebook to Trash?"
+        description={`"${notebook.title}" and its pages will be moved to Trash. You can restore it anytime from Trash.`}
+        isLoading={isBusy}
+        onCancel={() => setShowDeleteConfirm(false)}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   listNotebooks,
   restoreNotebook,
   softDeleteNotebook,
+  togglePinNotebook,
   unarchiveNotebook,
   updateNotebook,
 } from '../controllers/notebooksController.js';
@@ -23,5 +24,6 @@ router.delete('/:id', softDeleteNotebook);
 router.patch('/:id/restore', restoreNotebook);
 router.patch('/:id/archive', archiveNotebook);
 router.patch('/:id/unarchive', unarchiveNotebook);
+router.patch('/:id/pin', togglePinNotebook);
 
 export default router;

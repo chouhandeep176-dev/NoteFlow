@@ -10,6 +10,7 @@ import { AiAssistancePage } from '@/pages/AiAssistancePage';
 import { ProfilePage } from '@/pages/ProfilePage';
 import { NoteEditorPage } from '@/pages/NoteEditorPage';
 import { NotebookReaderPage } from '@/pages/NotebookReaderPage';
+import { TemplatesPage } from '@/pages/TemplatesPage';
 import { TrashPage } from '@/pages/TrashPage';
 import { ArchivePage } from '@/pages/ArchivePage';
 import { LoginPage } from '@/pages/auth/LoginPage';
@@ -47,6 +48,7 @@ export function App() {
             <Route path="/notebooks/:notebookId" element={<NotebookWorkspacePage />} />
             <Route path="/read/:notebookId" element={<NotebookReaderPage />} />
             <Route path="/new" element={<NewNotePage />} />
+            <Route path="/templates" element={<TemplatesPage />} />
             <Route path="/ai-assistance" element={<AiAssistancePage />} />
             <Route path="/editor" element={<NoteEditorPage />} />
             <Route path="/editor/:pageId" element={<NoteEditorPage />} />

@@ -31,7 +31,52 @@ function bulletList(items) {
   };
 }
 
-export function getTemplateTipTapDoc(templateId, notebookTitle) {
+export const BUILTIN_TEMPLATES = [
+  {
+    id: 'tpl-lecture',
+    title: 'Lecture Notes',
+    category: 'Academic',
+    description: 'Structured sections for key concepts, examples, questions, and post-lecture summary.',
+    isBuiltIn: true,
+  },
+  {
+    id: 'tpl-cornell',
+    title: 'Cornell Method',
+    category: 'Study System',
+    description: 'Cue column for recall questions, main notes area, and bottom synthesis block.',
+    isBuiltIn: true,
+  },
+  {
+    id: 'tpl-exam',
+    title: 'Exam Study Guide',
+    category: 'Revision',
+    description: 'Topic checklist, core formulas, practice prompts, and weak-spot tracker.',
+    isBuiltIn: true,
+  },
+  {
+    id: 'tpl-lab',
+    title: 'Lab Report',
+    category: 'STEM',
+    description: 'Hypothesis, apparatus, methodology, observations, and error analysis.',
+    isBuiltIn: true,
+  },
+  {
+    id: 'tpl-project',
+    title: 'Project & Assignment Plan',
+    category: 'Project',
+    description: 'Milestones, deliverables, research links, and team task breakdown.',
+    isBuiltIn: true,
+  },
+  {
+    id: 'tpl-reading',
+    title: 'Research Paper Summary',
+    category: 'Academic',
+    description: 'Citation, thesis, methodology, key findings, and critical reflections.',
+    isBuiltIn: true,
+  },
+];
+
+export function getTemplateTipTapDoc(templateId, notebookTitle = 'Untitled') {
   switch (templateId) {
     case 'tpl-cornell':
       return {
@@ -70,6 +115,32 @@ export function getTemplateTipTapDoc(templateId, notebookTitle) {
           bulletList(['Materials used', 'Step-by-step procedure']),
           heading(2, 'Observations & Error Analysis'),
           paragraph('Record measurements, calculations, and sources of error.'),
+        ],
+      };
+    case 'tpl-project':
+      return {
+        type: 'doc',
+        content: [
+          heading(1, `${notebookTitle} — Project Plan`),
+          heading(2, 'Project Overview & Goals'),
+          paragraph('Define the problem statement, scope, and deadline.'),
+          heading(2, 'Milestones & Deliverables'),
+          bulletList(['Phase 1: Research & Outline', 'Phase 2: Implementation', 'Phase 3: Final Review']),
+          heading(2, 'Resources & References'),
+          bulletList(['Reference link 1', 'Reference link 2']),
+        ],
+      };
+    case 'tpl-reading':
+      return {
+        type: 'doc',
+        content: [
+          heading(1, `${notebookTitle} — Research Paper Summary`),
+          heading(2, 'Citation & Core Thesis'),
+          paragraph('Authors, year, and the central research question.'),
+          heading(2, 'Methodology & Key Findings'),
+          bulletList(['Dataset / experimental setup', 'Primary result 1', 'Primary result 2']),
+          heading(2, 'Limitations & Critique'),
+          paragraph('Note assumptions, open questions, and connections to coursework.'),
         ],
       };
     case 'tpl-lecture':
