@@ -94,34 +94,34 @@ export function DashboardPage() {
 
   if (isLoading) {
     return (
-      <div className="mx-auto max-w-6xl space-y-8 animate-pulse">
-        <div className="h-52 rounded-2xl border border-[#85A6B1]/25 bg-card/70" />
+      <div className="mx-auto max-w-6xl space-y-6 animate-pulse">
+        <div className="h-48 rounded-2xl border border-[#85A6B1]/25 bg-card/70" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[1, 2, 3, 4].map((n) => (
             <div key={n} className="h-24 rounded-xl border bg-card/70" />
           ))}
         </div>
         <div className="grid gap-6 lg:grid-cols-3">
-          <div className="h-64 rounded-xl border bg-card/70 lg:col-span-2" />
-          <div className="h-64 rounded-xl border bg-card/70" />
+          <div className="h-72 rounded-xl border bg-card/70 lg:col-span-2" />
+          <div className="h-72 rounded-xl border bg-card/70" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 pb-8">
+    <div className="mx-auto max-w-6xl space-y-7 pb-8">
       {/* Editorial + Atmospheric Hero Section */}
       <motion.section
         initial="hidden"
         animate="visible"
         variants={fadeUp}
-        className="relative overflow-hidden rounded-2xl border border-[#85A6B1]/35 bg-card p-6 sm:p-9 shadow-sm"
+        className="relative overflow-hidden rounded-2xl border border-[#85A6B1]/35 bg-card p-6 sm:p-8 shadow-sm"
       >
-        {/* Subtle Architectural Grid + Ruled Notebook Margin Accent */}
+        {/* Subtle Architectural Grid + Atmospheric Glow */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-35 dark:opacity-20"
+          className="pointer-events-none absolute inset-0 opacity-30 dark:opacity-20"
           style={{
             backgroundImage:
               'linear-gradient(to right, rgba(133, 166, 177, 0.18) 1px, transparent 1px), linear-gradient(to bottom, rgba(133, 166, 177, 0.18) 1px, transparent 1px)',
@@ -132,13 +132,9 @@ export function DashboardPage() {
           aria-hidden="true"
           className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-[#8BD7D1]/20 blur-3xl"
         />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute left-6 top-0 bottom-0 hidden w-[1px] bg-[#8BD7D1]/40 sm:block"
-        />
 
-        <div className="relative flex flex-col gap-6 sm:pl-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="space-y-3 max-w-2xl">
+        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+          <div className="space-y-2.5 max-w-2xl">
             <div className="flex items-center gap-2.5 text-xs font-mono uppercase tracking-wider text-[#85A6B1]">
               <span>{todayFormatted}</span>
               <span>·</span>
@@ -233,209 +229,214 @@ export function DashboardPage() {
         })}
       </section>
 
-      {/* Continue Writing + Recent Activity Timeline */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        {/* Continue Writing */}
-        <motion.section
-          initial="hidden"
-          animate="visible"
-          custom={5}
-          variants={fadeUp}
-          className="space-y-3 lg:col-span-2"
-        >
-          <div className="flex items-center justify-between">
-            <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
-              <PenLine className="h-4 w-4 text-[#8BD7D1]" />
-              Continue Writing
-            </h2>
-            <Link
-              to="/notes"
-              className="inline-flex items-center gap-1 text-xs font-medium text-[#85A6B1] hover:text-[#414A50] dark:hover:text-[#8BD7D1]"
-            >
-              All notebooks <ArrowRight className="h-3 w-3" />
-            </Link>
-          </div>
+      {/* Balanced 2-Column Workspace Grid (No blank gaps) */}
+      <div className="grid gap-6 lg:grid-cols-3 lg:items-start">
+        {/* Left Primary Column (2/3 width): Continue Writing + Pinned + Recently Updated Notes */}
+        <div className="space-y-7 lg:col-span-2">
+          {/* Continue Writing */}
+          <motion.section
+            initial="hidden"
+            animate="visible"
+            custom={5}
+            variants={fadeUp}
+            className="space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
+                <PenLine className="h-4 w-4 text-[#8BD7D1]" />
+                Continue Writing
+              </h2>
+              <Link
+                to="/notes"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#85A6B1] hover:text-[#414A50] dark:hover:text-[#8BD7D1]"
+              >
+                All notebooks <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
 
-          {continueWriting.length === 0 ? (
-            <Card className="border-dashed border-[#85A6B1]/40">
-              <CardContent className="flex flex-col items-center justify-center py-12 text-center">
-                <BookOpen className="h-9 w-9 text-[#85A6B1]/60 mb-3" />
-                <p className="text-sm font-semibold">Your workspace is ready</p>
-                <p className="text-xs text-muted-foreground mt-1 mb-4">
-                  Create your first notebook to start writing.
-                </p>
-                <Link to="/new">
-                  <Button size="sm" className="bg-[#414A50] text-[#CAEDDE]">
-                    Create Notebook
-                  </Button>
-                </Link>
-              </CardContent>
-            </Card>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {continueWriting.map((nb) => (
-                <Link
-                  key={nb._id}
-                  to={nb.firstPageId ? `/editor/${nb.firstPageId}` : `/notebooks/${nb._id}`}
-                  className="group"
-                >
-                  <Card className="h-full border-[#85A6B1]/30 hover:border-[#8BD7D1] hover:shadow-md transition-all">
-                    <CardContent className="p-5 flex flex-col justify-between h-full space-y-3">
-                      <div className="space-y-1.5">
-                        <div className="flex items-center justify-between">
-                          <span
-                            className="h-2.5 w-2.5 rounded-full"
-                            style={{ backgroundColor: nb.color || '#8BD7D1' }}
-                          />
-                          <span className="text-[11px] font-mono text-[#85A6B1]">
-                            {formatRelativeDate(nb.updatedAt)}
+            {continueWriting.length === 0 ? (
+              <Card className="border-dashed border-[#85A6B1]/40">
+                <CardContent className="flex flex-col items-center justify-center py-10 text-center">
+                  <BookOpen className="h-9 w-9 text-[#85A6B1]/60 mb-3" />
+                  <p className="text-sm font-semibold">Your workspace is ready</p>
+                  <p className="text-xs text-muted-foreground mt-1 mb-4">
+                    Create your first notebook to start writing.
+                  </p>
+                  <Link to="/new">
+                    <Button size="sm" className="bg-[#414A50] text-[#CAEDDE]">
+                      Create Notebook
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {continueWriting.map((nb) => (
+                  <Link
+                    key={nb._id}
+                    to={nb.firstPageId ? `/editor/${nb.firstPageId}` : `/notebooks/${nb._id}`}
+                    className="group"
+                  >
+                    <Card className="h-full border-[#85A6B1]/30 hover:border-[#8BD7D1] hover:shadow-md transition-all">
+                      <CardContent className="p-4 flex flex-col justify-between h-full space-y-3">
+                        <div className="space-y-1">
+                          <div className="flex items-center justify-between">
+                            <span
+                              className="h-2.5 w-2.5 rounded-full"
+                              style={{ backgroundColor: nb.color || '#8BD7D1' }}
+                            />
+                            <span className="text-[11px] font-mono text-[#85A6B1]">
+                              {formatRelativeDate(nb.updatedAt)}
+                            </span>
+                          </div>
+                          <h3 className="font-semibold text-base group-hover:text-[#414A50] dark:group-hover:text-[#8BD7D1] transition-colors truncate">
+                            {nb.title}
+                          </h3>
+                          <p className="line-clamp-2 text-xs text-muted-foreground">
+                            {nb.description || 'No description'}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between border-t border-border/50 pt-2.5 text-xs text-[#85A6B1]">
+                          <span>
+                            {nb.pagesCount} {nb.pagesCount === 1 ? 'page' : 'pages'}
+                          </span>
+                          <span className="font-medium text-[#414A50] dark:text-[#8BD7D1] group-hover:translate-x-0.5 transition-transform">
+                            Open editor →
                           </span>
                         </div>
-                        <h3 className="font-semibold text-base group-hover:text-[#414A50] dark:group-hover:text-[#8BD7D1] transition-colors truncate">
-                          {nb.title}
+                      </CardContent>
+                    </Card>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </motion.section>
+
+          {/* Recently Updated Notes */}
+          {recentNotes.length > 0 && (
+            <motion.section
+              initial="hidden"
+              animate="visible"
+              custom={6}
+              variants={fadeUp}
+              className="space-y-3"
+            >
+              <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
+                <FileText className="h-4 w-4 text-[#8BD7D1]" />
+                Recently Updated Notes
+              </h2>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {recentNotes.map((pg) => (
+                  <Link key={pg._id} to={`/editor/${pg._id}`} className="group">
+                    <Card className="h-full border-[#85A6B1]/30 hover:border-[#8BD7D1] hover:shadow-md transition-all">
+                      <CardContent className="p-4 space-y-1.5">
+                        <div className="flex items-center justify-between text-[11px] text-[#85A6B1]">
+                          <span className="truncate font-medium">{pg.notebookTitle}</span>
+                          <span className="shrink-0 font-mono">
+                            {formatRelativeDate(pg.updatedAt)}
+                          </span>
+                        </div>
+                        <h3 className="truncate text-sm font-semibold group-hover:text-[#414A50] dark:group-hover:text-[#8BD7D1]">
+                          {pg.pageTitle}
                         </h3>
-                        <p className="line-clamp-2 text-xs text-muted-foreground">
-                          {nb.description || 'No description'}
+                        <p className="line-clamp-2 text-xs text-muted-foreground min-h-[32px]">
+                          {pg.excerpt || 'Empty page'}
                         </p>
-                      </div>
-
-                      <div className="flex items-center justify-between border-t border-border/50 pt-2.5 text-xs text-[#85A6B1]">
-                        <span>
-                          {nb.pagesCount} {nb.pagesCount === 1 ? 'page' : 'pages'}
-                        </span>
-                        <span className="font-medium text-[#414A50] dark:text-[#8BD7D1] group-hover:translate-x-0.5 transition-transform">
-                          Open editor →
-                        </span>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </Link>
-              ))}
-            </div>
+                      </CardContent>
+                    </Card>
+                  </Link>
+                ))}
+              </div>
+            </motion.section>
           )}
-        </motion.section>
+        </div>
 
-        {/* Recent Activity Timeline */}
-        <motion.section
-          initial="hidden"
-          animate="visible"
-          custom={6}
-          variants={fadeUp}
-          className="space-y-3"
-        >
-          <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
-            <History className="h-4 w-4 text-[#8BD7D1]" />
-            Recent Activity
-          </h2>
+        {/* Right Column (1/3 width): Pinned Notebooks + Recent Activity Timeline */}
+        <div className="space-y-7">
+          {pinnedNotebooks.length > 0 && (
+            <motion.section
+              initial="hidden"
+              animate="visible"
+              custom={6}
+              variants={fadeUp}
+              className="space-y-3"
+            >
+              <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
+                <Pin className="h-4 w-4 text-[#8BD7D1]" />
+                Pinned Notebooks
+              </h2>
+              <div className="space-y-2.5">
+                {pinnedNotebooks.map((nb) => (
+                  <Link
+                    key={nb._id}
+                    to={nb.firstPageId ? `/editor/${nb.firstPageId}` : `/notebooks/${nb._id}`}
+                    className="group block"
+                  >
+                    <Card className="border-[#8BD7D1]/50 bg-[#CAEDDE]/20 dark:bg-[#414A50]/35 hover:border-[#8BD7D1] hover:shadow-md transition-all">
+                      <CardContent className="p-3.5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-sm">{nb.title}</p>
+                          <p className="truncate text-xs text-muted-foreground mt-0.5">
+                            {nb.description || 'Pinned notebook'}
+                          </p>
+                        </div>
+                        <ArrowRight className="h-4 w-4 shrink-0 text-[#8BD7D1] group-hover:translate-x-0.5 transition-transform" />
+                      </CardContent>
+                    </Card>
+                  </Link>
+                ))}
+              </div>
+            </motion.section>
+          )}
 
-          <Card className="border-[#85A6B1]/30">
-            <CardContent className="p-4">
-              {recentActivity.length === 0 ? (
-                <p className="py-8 text-center text-xs text-muted-foreground">
-                  Activity will appear as you create and edit notes.
-                </p>
-              ) : (
-                <div className="relative space-y-4 pl-4 before:absolute before:left-[5px] before:top-1.5 before:bottom-1.5 before:w-[1px] before:bg-[#85A6B1]/30">
-                  {recentActivity.map((act) => (
-                    <Link
-                      key={act.id}
-                      to={
-                        act.targetType === 'page'
-                          ? `/editor/${act.targetId}`
-                          : `/notebooks/${act.targetId}`
-                      }
-                      className="group relative block"
-                    >
-                      <span className="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-[#8BD7D1]" />
-                      <p className="text-xs font-medium text-foreground group-hover:text-[#414A50] dark:group-hover:text-[#8BD7D1] line-clamp-2">
-                        {act.title}
-                      </p>
-                      <span className="text-[10px] font-mono text-[#85A6B1]">
-                        {formatRelativeDate(act.timestamp)}
-                      </span>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </motion.section>
+          {/* Recent Activity Timeline */}
+          <motion.section
+            initial="hidden"
+            animate="visible"
+            custom={7}
+            variants={fadeUp}
+            className="space-y-3"
+          >
+            <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
+              <History className="h-4 w-4 text-[#8BD7D1]" />
+              Recent Activity
+            </h2>
+
+            <Card className="border-[#85A6B1]/30">
+              <CardContent className="p-4">
+                {recentActivity.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-muted-foreground">
+                    Activity will appear as you create and edit notes.
+                  </p>
+                ) : (
+                  <div className="relative space-y-4 pl-4 before:absolute before:left-[5px] before:top-1.5 before:bottom-1.5 before:w-[1px] before:bg-[#85A6B1]/30">
+                    {recentActivity.map((act) => (
+                      <Link
+                        key={act.id}
+                        to={
+                          act.targetType === 'page'
+                            ? `/editor/${act.targetId}`
+                            : `/notebooks/${act.targetId}`
+                        }
+                        className="group relative block"
+                      >
+                        <span className="absolute -left-4 top-1.5 h-2.5 w-2.5 rounded-full border-2 border-card bg-[#8BD7D1]" />
+                        <p className="text-xs font-medium text-foreground group-hover:text-[#414A50] dark:group-hover:text-[#8BD7D1] line-clamp-2">
+                          {act.title}
+                        </p>
+                        <span className="text-[10px] font-mono text-[#85A6B1]">
+                          {formatRelativeDate(act.timestamp)}
+                        </span>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </motion.section>
+        </div>
       </div>
-
-      {/* Pinned Notebooks */}
-      {pinnedNotebooks.length > 0 && (
-        <motion.section
-          initial="hidden"
-          animate="visible"
-          custom={7}
-          variants={fadeUp}
-          className="space-y-3"
-        >
-          <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
-            <Pin className="h-4 w-4 text-[#8BD7D1]" />
-            Pinned Notebooks
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {pinnedNotebooks.map((nb) => (
-              <Link
-                key={nb._id}
-                to={nb.firstPageId ? `/editor/${nb.firstPageId}` : `/notebooks/${nb._id}`}
-                className="group"
-              >
-                <Card className="border-[#8BD7D1]/50 bg-[#CAEDDE]/20 dark:bg-[#414A50]/35 hover:border-[#8BD7D1] hover:shadow-md transition-all">
-                  <CardContent className="p-4 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="truncate font-semibold text-sm">{nb.title}</p>
-                      <p className="truncate text-xs text-muted-foreground mt-0.5">
-                        {nb.description || 'Pinned notebook'}
-                      </p>
-                    </div>
-                    <ArrowRight className="h-4 w-4 shrink-0 text-[#8BD7D1] group-hover:translate-x-0.5 transition-transform" />
-                  </CardContent>
-                </Card>
-              </Link>
-            ))}
-          </div>
-        </motion.section>
-      )}
-
-      {/* Recently Updated Notes */}
-      {recentNotes.length > 0 && (
-        <motion.section
-          initial="hidden"
-          animate="visible"
-          custom={8}
-          variants={fadeUp}
-          className="space-y-3"
-        >
-          <h2 className="flex items-center gap-2 text-base font-semibold tracking-tight">
-            <FileText className="h-4 w-4 text-[#8BD7D1]" />
-            Recently Updated Notes
-          </h2>
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {recentNotes.map((pg) => (
-              <Link key={pg._id} to={`/editor/${pg._id}`} className="group">
-                <Card className="h-full border-[#85A6B1]/30 hover:border-[#8BD7D1] hover:shadow-md transition-all">
-                  <CardContent className="p-4 space-y-2">
-                    <div className="flex items-center justify-between text-[11px] text-[#85A6B1]">
-                      <span className="truncate font-medium">{pg.notebookTitle}</span>
-                      <span className="shrink-0 font-mono">
-                        {formatRelativeDate(pg.updatedAt)}
-                      </span>
-                    </div>
-                    <h3 className="truncate text-sm font-semibold group-hover:text-[#414A50] dark:group-hover:text-[#8BD7D1]">
-                      {pg.pageTitle}
-                    </h3>
-                    <p className="line-clamp-2 text-xs text-muted-foreground min-h-[32px]">
-                      {pg.excerpt || 'Empty page'}
-                    </p>
-                  </CardContent>
-                </Card>
-              </Link>
-            ))}
-          </div>
-        </motion.section>
-      )}
     </div>
   );
 }
