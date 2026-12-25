@@ -116,51 +116,51 @@ export function DashboardPage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5 pb-6 min-w-0 overflow-x-hidden">
-      {/* Row 1: Atmospheric Sunlit Window Hero Banner */}
+      {/* Row 1: Theme-Aware Atmospheric Sunlit Window Hero Banner */}
       <motion.section
         initial="hidden"
         animate="visible"
         variants={fadeUp}
-        className="relative overflow-hidden rounded-2xl border border-[#85A6B1]/35 bg-[#1b2328] text-[#CAEDDE] p-5 sm:p-7 shadow-sm"
+        className="relative overflow-hidden rounded-2xl border border-[#85A6B1]/35 bg-[#f4faf7] dark:bg-[#1b2328] text-[#414A50] dark:text-[#CAEDDE] p-5 sm:p-7 shadow-sm"
       >
-        {/* Background Artwork + Smooth Left-to-Right Fade */}
+        {/* Background Artwork + Smooth Theme-Matched Fade */}
         <img
           src={heroWorkspaceImg}
           alt=""
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-55"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-25 dark:opacity-55"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#1b2328] via-[#1b2328]/90 to-[#1b2328]/25"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#f6fbf9] via-[#f4faf7]/90 to-[#e3f4ed]/30 dark:from-[#1b2328] dark:via-[#1b2328]/90 dark:to-[#1b2328]/25"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-20"
+          className="pointer-events-none absolute inset-0 opacity-30 dark:opacity-20"
           style={{
             backgroundImage:
-              'linear-gradient(to right, rgba(139, 215, 209, 0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(139, 215, 209, 0.14) 1px, transparent 1px)',
+              'linear-gradient(to right, rgba(133, 166, 177, 0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(133, 166, 177, 0.16) 1px, transparent 1px)',
             backgroundSize: '32px 32px',
           }}
         />
 
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="space-y-2.5 max-w-xl min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-[#85A6B1]">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono uppercase tracking-wider text-[#627d8a] dark:text-[#85A6B1]">
               <span>{todayFormatted}</span>
               <span>·</span>
               <span>{user?.major || 'Study Workspace'}</span>
             </div>
 
-            <h1 className="font-serif text-3xl sm:text-4xl lg:text-[42px] font-semibold tracking-tight text-white leading-[1.12]">
+            <h1 className="font-serif text-3xl sm:text-4xl lg:text-[42px] font-semibold tracking-tight text-[#2b343a] dark:text-white leading-[1.12]">
               {getDynamicGreeting()},{' '}
-              <span className="italic underline decoration-[#8BD7D1] decoration-2 underline-offset-4 text-[#8BD7D1]">
+              <span className="italic underline decoration-[#2c8c85] dark:decoration-[#8BD7D1] decoration-2 underline-offset-4 text-[#237a73] dark:text-[#8BD7D1]">
                 {firstName}
               </span>
               .
             </h1>
 
-            <p className="font-sans text-xs sm:text-sm text-[#CAEDDE]/80 leading-relaxed max-w-lg">
+            <p className="font-sans text-xs sm:text-sm text-[#576974] dark:text-[#CAEDDE]/80 leading-relaxed max-w-lg">
               A quiet place for structured thinking. Capture lectures, organize multi-page notebooks, and refine ideas with AI.
             </p>
           </div>
@@ -170,9 +170,9 @@ export function DashboardPage() {
             <Link to="/new">
               <Button
                 size="sm"
-                className="w-full sm:w-auto h-9 bg-[#27333a]/90 text-[#CAEDDE] border border-[#85A6B1]/40 hover:border-[#8BD7D1] hover:bg-[#314048] backdrop-blur-sm"
+                className="w-full sm:w-auto h-9 bg-white/90 text-[#414A50] border border-[#85A6B1]/35 hover:border-[#8BD7D1] hover:bg-white dark:bg-[#27333a]/90 dark:text-[#CAEDDE] dark:border-[#85A6B1]/40 dark:hover:bg-[#314048] shadow-sm backdrop-blur-sm"
               >
-                <Plus className="h-3.5 w-3.5 text-[#8BD7D1]" />
+                <Plus className="h-3.5 w-3.5 text-[#237a73] dark:text-[#8BD7D1]" />
                 New Notebook
               </Button>
             </Link>
@@ -180,9 +180,9 @@ export function DashboardPage() {
               <Button
                 size="sm"
                 variant="outline"
-                className="w-full sm:w-auto h-9 bg-[#27333a]/75 text-[#CAEDDE] border-[#85A6B1]/35 hover:border-[#8BD7D1] hover:bg-[#314048] hover:text-white backdrop-blur-sm"
+                className="w-full sm:w-auto h-9 bg-white/85 text-[#414A50] border-[#85A6B1]/35 hover:border-[#8BD7D1] hover:bg-white dark:bg-[#27333a]/75 dark:text-[#CAEDDE] dark:hover:bg-[#314048] dark:hover:text-white shadow-sm backdrop-blur-sm"
               >
-                <FilePlus2 className="h-3.5 w-3.5 text-[#85A6B1]" />
+                <FilePlus2 className="h-3.5 w-3.5 text-[#627d8a] dark:text-[#85A6B1]" />
                 Blank Note
               </Button>
             </Link>
@@ -190,9 +190,9 @@ export function DashboardPage() {
               <Button
                 size="sm"
                 variant="outline"
-                className="w-full sm:w-auto h-9 bg-[#27333a]/75 text-[#CAEDDE] border-[#85A6B1]/35 hover:border-[#8BD7D1] hover:bg-[#314048] hover:text-white backdrop-blur-sm"
+                className="w-full sm:w-auto h-9 bg-white/85 text-[#414A50] border-[#85A6B1]/35 hover:border-[#8BD7D1] hover:bg-white dark:bg-[#27333a]/75 dark:text-[#CAEDDE] dark:hover:bg-[#314048] dark:hover:text-white shadow-sm backdrop-blur-sm"
               >
-                <LayoutTemplate className="h-3.5 w-3.5 text-[#85A6B1]" />
+                <LayoutTemplate className="h-3.5 w-3.5 text-[#627d8a] dark:text-[#85A6B1]" />
                 Template
               </Button>
             </Link>
@@ -200,9 +200,9 @@ export function DashboardPage() {
               <Button
                 size="sm"
                 variant="outline"
-                className="w-full sm:w-auto h-9 bg-[#27333a]/75 text-[#CAEDDE] border-[#85A6B1]/35 hover:border-[#8BD7D1] hover:bg-[#314048] hover:text-white backdrop-blur-sm"
+                className="w-full sm:w-auto h-9 bg-white/85 text-[#414A50] border-[#85A6B1]/35 hover:border-[#8BD7D1] hover:bg-white dark:bg-[#27333a]/75 dark:text-[#CAEDDE] dark:hover:bg-[#314048] dark:hover:text-white shadow-sm backdrop-blur-sm"
               >
-                <Sparkles className="h-3.5 w-3.5 text-[#8BD7D1]" />
+                <Sparkles className="h-3.5 w-3.5 text-[#237a73] dark:text-[#8BD7D1]" />
                 AI Assistance
               </Button>
             </Link>
