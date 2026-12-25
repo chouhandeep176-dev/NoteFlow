@@ -11,6 +11,33 @@ const CustomCodeBlock = CodeBlockLowlight.extend({
   addNodeView() {
     return ReactNodeViewRenderer(CodeBlockComponent);
   },
+
+  addKeyboardShortcuts() {
+    return {
+      ...this.parent?.(),
+      'Mod-Enter': () => this.editor.commands.exitCode(),
+      ArrowDown: () => {
+        const { state } = this.editor;
+        const { selection } = state;
+        const { $from, empty } = selection;
+        if (!empty || $from.parent.type.name !== this.name) {
+          return false;
+        }
+
+        // Check if cursor is on the last line of the code block
+        const textAfterCursor = $from.parent.textBetween(
+          $from.parentOffset,
+          $from.parent.content.size,
+          '\n'
+        );
+        if (textAfterCursor.includes('\n')) {
+          return false;
+        }
+
+        return this.editor.commands.exitCode();
+      },
+    };
+  },
 }).configure({
   lowlight,
   defaultLanguage: null,

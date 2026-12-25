@@ -3,6 +3,7 @@ import { Link, NavLink } from 'react-router-dom';
 import {
   ChevronDown,
   ChevronRight,
+  FileText,
   FolderOpen,
   LayoutDashboard,
   PanelLeftClose,
@@ -28,6 +29,11 @@ export function Sidebar() {
   const { notebooks, hasLoaded, fetchNotebooks } = useNotebookStore();
 
   const [allNotesOpen, setAllNotesOpen] = useState(true);
+  const [expandedNotebooks, setExpandedNotebooks] = useState({});
+
+  const toggleNotebookTree = (id) => {
+    setExpandedNotebooks((prev) => ({ ...prev, [id]: !prev[id] }));
+  };
 
   useEffect(() => {
     if (!hasLoaded) {
@@ -171,20 +177,69 @@ export function Sidebar() {
                     No notebooks yet.
                   </p>
                 ) : (
-                  notebooks.map((notebook) => (
-                    <Link
-                      key={notebook._id}
-                      to={`/notebooks/${notebook._id}`}
-                      onClick={closeMobile}
-                      className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs font-medium text-foreground/90 hover:bg-secondary/70 transition-colors truncate"
-                    >
-                      <span
-                        className="h-2 w-2 rounded-full shrink-0"
-                        style={{ backgroundColor: notebook.color || '#8BD7D1' }}
-                      />
-                      <span className="truncate">{notebook.title}</span>
-                    </Link>
-                  ))
+                  notebooks.map((notebook) => {
+                    const isExpanded = !!expandedNotebooks[notebook._id];
+                    const pages = notebook.pages || [];
+                    return (
+                      <div key={notebook._id} className="space-y-0.5">
+                        <div className="flex items-center gap-1 rounded-md px-1.5 py-1 hover:bg-secondary/70 transition-colors">
+                          <button
+                            type="button"
+                            onClick={() => toggleNotebookTree(notebook._id)}
+                            className="p-0.5 text-muted-foreground hover:text-foreground"
+                            aria-label={`Toggle ${notebook.title} pages`}
+                            title="Show/hide pages"
+                          >
+                            {isExpanded ? (
+                              <ChevronDown className="h-3.5 w-3.5" />
+                            ) : (
+                              <ChevronRight className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                          <Link
+                            to={`/notebooks/${notebook._id}`}
+                            onClick={closeMobile}
+                            className="flex flex-1 items-center gap-2 truncate text-xs font-medium text-foreground/90"
+                          >
+                            <span
+                              className="h-2 w-2 rounded-full shrink-0"
+                              style={{ backgroundColor: notebook.color || '#8BD7D1' }}
+                            />
+                            <span className="truncate">{notebook.title}</span>
+                          </Link>
+                        </div>
+
+                        {isExpanded && (
+                          <div className="ml-4 space-y-0.5 border-l border-border/80 pl-2 animate-fade-in">
+                            {pages.length === 0 ? (
+                              <p className="px-2 py-1 text-[11px] text-muted-foreground">
+                                No pages
+                              </p>
+                            ) : (
+                              pages.map((pg) => (
+                                <NavLink
+                                  key={pg._id}
+                                  to={`/editor/${pg._id}`}
+                                  onClick={closeMobile}
+                                  className={({ isActive }) =>
+                                    cn(
+                                      'flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors truncate',
+                                      isActive
+                                        ? 'bg-accent text-accent-foreground font-medium'
+                                        : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                                    )
+                                  }
+                                >
+                                  <FileText className="h-3 w-3 shrink-0" />
+                                  <span className="truncate">{pg.pageTitle}</span>
+                                </NavLink>
+                              ))
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
                 )}
               </div>
             )}

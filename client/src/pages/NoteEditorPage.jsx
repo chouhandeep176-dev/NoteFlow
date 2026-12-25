@@ -14,7 +14,8 @@ import {
   Loader2,
   PanelLeftClose,
   PanelLeftOpen,
-  PanelRight,
+  PanelRightClose,
+  PanelRightOpen,
   Plus,
   Quote,
   Redo2,
@@ -52,6 +53,26 @@ const MOCK_AI_RESPONSES = {
   'Simplify Explanation':
     '<p>Simplified explanation tailored for quick study review.</p>',
 };
+
+function ToolbarButton({ active, onClick, icon: Icon, label }) {
+  return (
+    <button
+      type="button"
+      onMouseDown={(e) => {
+        e.preventDefault();
+        onClick();
+      }}
+      title={label}
+      aria-label={label}
+      className={cn(
+        'rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground',
+        active && 'bg-accent text-accent-foreground'
+      )}
+    >
+      <Icon className="h-4 w-4" />
+    </button>
+  );
+}
 
 export function NoteEditorPage() {
   const { pageId } = useParams();
@@ -241,21 +262,6 @@ export function NoteEditorPage() {
       )
       .run();
   };
-
-  const ToolbarButton = ({ active, onClick, icon: Icon, label }) => (
-    <button
-      type="button"
-      onClick={onClick}
-      title={label}
-      aria-label={label}
-      className={cn(
-        'rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground',
-        active && 'bg-accent text-accent-foreground'
-      )}
-    >
-      <Icon className="h-4 w-4" />
-    </button>
-  );
 
   if (isLoading) {
     return (
@@ -505,20 +511,40 @@ export function NoteEditorPage() {
                 <Save className="h-3.5 w-3.5" />
                 {isSaving ? 'Saving...' : 'Save'}
               </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="hidden lg:inline-flex h-8 w-8 text-muted-foreground"
-                onClick={() => setShowRightPanel((v) => !v)}
-                title="Toggle AI assistant panel"
-              >
-                <PanelRight className="h-4 w-4" />
-              </Button>
+              {!showRightPanel && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="hidden lg:inline-flex h-8 w-8 text-[#85A6B1]"
+                  onClick={() => setShowRightPanel(true)}
+                  title="Expand AI assistant panel"
+                  aria-label="Expand AI assistant panel"
+                >
+                  <PanelRightOpen className="h-4 w-4" />
+                </Button>
+              )}
             </div>
           </div>
 
           {/* TipTap Document Canvas */}
-          <div className="flex-1 overflow-y-auto px-6 py-8 md:px-12">
+          <div
+            className="flex-1 overflow-y-auto px-6 py-8 pb-28 md:px-12 cursor-text"
+            onClick={(e) => {
+              if (!editor || e.target !== e.currentTarget) return;
+              const lastNode = editor.state.doc.lastChild;
+              if (lastNode?.type.name === 'codeBlock') {
+                const endPos = editor.state.doc.content.size;
+                editor
+                  .chain()
+                  .focus()
+                  .insertContentAt(endPos, { type: 'paragraph' })
+                  .setTextSelection(endPos + 1)
+                  .run();
+              } else {
+                editor.commands.focus('end');
+              }
+            }}
+          >
             <div className="mx-auto max-w-3xl space-y-4">
               <Input
                 value={currentTitle}
@@ -542,14 +568,23 @@ export function NoteEditorPage() {
             showRightPanel ? 'lg:flex lg:w-80' : 'lg:hidden'
           )}
         >
-          <div className="flex items-center justify-between border-b px-4 py-2.5">
+          <div className="flex items-center justify-between border-b px-3 py-2.5">
             <div className="flex items-center gap-2">
               <Sparkles className="h-4 w-4 text-[#8BD7D1]" />
               <span className="text-xs font-semibold">AI Note Assistant</span>
+              <Badge variant="default" className="text-[10px]">
+                Context Aware
+              </Badge>
             </div>
-            <Badge variant="default" className="text-[10px]">
-              Context Aware
-            </Badge>
+            <button
+              type="button"
+              onClick={() => setShowRightPanel(false)}
+              className="hidden lg:inline-flex h-7 w-7 items-center justify-center rounded-md text-[#85A6B1] hover:bg-secondary hover:text-foreground"
+              title="Collapse AI assistant panel"
+              aria-label="Collapse AI assistant panel"
+            >
+              <PanelRightClose className="h-4 w-4" />
+            </button>
           </div>
 
           <div className="border-b p-3 space-y-2">

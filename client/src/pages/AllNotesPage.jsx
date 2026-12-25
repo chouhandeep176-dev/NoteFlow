@@ -255,25 +255,23 @@ export function AllNotesPage() {
                     </Link>
 
                     <CardContent className="pt-0 flex items-center justify-between border-t border-border/50 mt-2 pt-3">
-                      <div className="flex items-center gap-3">
-                        <Link
-                          to={nb.firstPageId ? `/editor/${nb.firstPageId}` : `/notebooks/${nb._id}`}
-                          className="text-xs font-semibold text-[#414A50] dark:text-[#8BD7D1] hover:underline"
-                        >
-                          Open →
-                        </Link>
+                      <Link
+                        to={nb.firstPageId ? `/editor/${nb.firstPageId}` : `/notebooks/${nb._id}`}
+                        className="text-xs font-semibold text-[#414A50] dark:text-[#8BD7D1] hover:underline"
+                      >
+                        Open →
+                      </Link>
+                      <div className="flex items-center gap-1">
                         <a
                           href={`/read/${nb._id}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[#85A6B1] hover:text-[#414A50] dark:hover:text-[#CAEDDE]"
-                          title="Read-only view in new tab"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
+                          title="View notebook in reading mode"
+                          aria-label="View notebook in reading mode"
                         >
                           <Eye className="h-3.5 w-3.5" />
-                          View
                         </a>
-                      </div>
-                      <div className="flex items-center gap-1">
                         <Button
                           size="icon"
                           variant="ghost"

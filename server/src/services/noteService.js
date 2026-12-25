@@ -236,22 +236,46 @@ export async function listUserNotebooksPaginated(userId, query = {}) {
         isDeleted: false,
       })
         .sort({ isPinned: -1, updatedAt: -1 })
+        .populate({
+          path: 'pages.pageId',
+          select: 'pageTitle pageOrder',
+        })
         .select('notebookId pages')
         .lean()
     : [];
 
   const firstPageByNotebook = new Map();
+  const pagesByNotebook = new Map();
   for (const n of notes) {
     const key = n.notebookId.toString();
-    if (!firstPageByNotebook.has(key) && Array.isArray(n.pages) && n.pages.length > 0) {
-      firstPageByNotebook.set(key, n.pages[0].pageId?.toString() || null);
+    const extracted = (n.pages || [])
+      .map((ref) => ref.pageId)
+      .filter(Boolean)
+      .map((pg) => ({
+        _id: pg._id.toString(),
+        pageTitle: pg.pageTitle,
+        pageOrder: pg.pageOrder,
+      }));
+
+    if (!pagesByNotebook.has(key)) {
+      pagesByNotebook.set(key, extracted);
+    } else {
+      pagesByNotebook.get(key).push(...extracted);
+    }
+
+    if (!firstPageByNotebook.has(key) && extracted.length > 0) {
+      firstPageByNotebook.set(key, extracted[0]._id);
     }
   }
 
-  const enrichedItems = items.map((nb) => ({
-    ...nb,
-    firstPageId: firstPageByNotebook.get(nb._id.toString()) || null,
-  }));
+  const enrichedItems = items.map((nb) => {
+    const key = nb._id.toString();
+    return {
+      ...nb,
+      firstPageId: firstPageByNotebook.get(key) || null,
+      pages: pagesByNotebook.get(key) || [],
+    };
+  });
 
   return { items: enrichedItems, pagination: buildPaginationMeta({ page, limit, total }) };
 }

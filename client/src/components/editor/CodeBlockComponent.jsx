@@ -1,6 +1,12 @@
 import { useMemo, useState } from 'react';
 import { NodeViewContent, NodeViewWrapper } from '@tiptap/react';
-import { ChevronDown, ChevronRight, Code2 } from 'lucide-react';
+import {
+  ChevronDown,
+  ChevronRight,
+  Code2,
+  CornerDownLeft,
+  Trash2,
+} from 'lucide-react';
 import { common, createLowlight } from 'lowlight';
 
 const detectorLowlight = createLowlight(common);
@@ -25,7 +31,13 @@ const LANGUAGE_OPTIONS = [
   { value: 'plaintext', label: 'Plain Text' },
 ];
 
-export function CodeBlockComponent({ node, updateAttributes, editor }) {
+export function CodeBlockComponent({
+  node,
+  updateAttributes,
+  deleteNode,
+  getPos,
+  editor,
+}) {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const selectedLanguage = node.attrs.language || '';
   const codeText = node.textContent || '';
@@ -43,6 +55,19 @@ export function CodeBlockComponent({ node, updateAttributes, editor }) {
 
   const isEditable = editor?.isEditable !== false;
   const lineCount = codeText ? codeText.split('\n').length : 1;
+
+  const handleInsertParagraphBelow = () => {
+    if (!editor || typeof getPos !== 'function') return;
+    const pos = getPos();
+    if (typeof pos !== 'number') return;
+    const afterPos = pos + node.nodeSize;
+    editor
+      .chain()
+      .focus()
+      .insertContentAt(afterPos, { type: 'paragraph' })
+      .setTextSelection(afterPos + 1)
+      .run();
+  };
 
   return (
     <NodeViewWrapper className="notegenius-codeblock my-4 overflow-hidden rounded-xl border border-[#85A6B1]/35 bg-[#1e252b] text-[#e6edf3] shadow-sm">
@@ -88,9 +113,40 @@ export function CodeBlockComponent({ node, updateAttributes, editor }) {
           )}
         </div>
 
-        <span className="font-mono text-[10px] text-[#85A6B1]">
-          {lineCount} {lineCount === 1 ? 'line' : 'lines'}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="font-mono text-[10px] text-[#85A6B1]">
+            {lineCount} {lineCount === 1 ? 'line' : 'lines'}
+          </span>
+
+          {isEditable && (
+            <>
+              <button
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  handleInsertParagraphBelow();
+                }}
+                className="inline-flex h-6 items-center gap-1 rounded px-1.5 text-[10px] text-[#85A6B1] hover:bg-[#414A50] hover:text-[#CAEDDE] transition-colors"
+                title="Move cursor below code block"
+                aria-label="Move cursor below code block"
+              >
+                <CornerDownLeft className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  deleteNode();
+                }}
+                className="inline-flex h-6 w-6 items-center justify-center rounded text-[#85A6B1] hover:bg-red-500/20 hover:text-red-400 transition-colors"
+                title="Delete code block"
+                aria-label="Delete code block"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Code Content */}
