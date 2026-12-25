@@ -236,6 +236,31 @@ export function NoteEditorPage() {
     setAiPreview(null);
   };
 
+  const applyInlineMark = (commandName) => {
+    if (!editor) return;
+    const { selection } = editor.state;
+    if (!selection.empty) {
+      editor.chain().focus()[commandName]().run();
+      return;
+    }
+
+    const { $from } = selection;
+    const start = $from.start();
+    const end = $from.end();
+    if (start < end) {
+      const cursorPos = selection.from;
+      editor
+        .chain()
+        .focus()
+        .setTextSelection({ from: start, to: end })
+        [commandName]()
+        .setTextSelection(cursorPos)
+        .run();
+    } else {
+      editor.chain().focus()[commandName]().run();
+    }
+  };
+
   const handleToggleCodeBlock = () => {
     if (!editor) return;
     if (editor.isActive('codeBlock')) {
@@ -432,19 +457,19 @@ export function NoteEditorPage() {
                     icon={Bold}
                     label="Bold"
                     active={editor.isActive('bold')}
-                    onClick={() => editor.chain().focus().toggleBold().run()}
+                    onClick={() => applyInlineMark('toggleBold')}
                   />
                   <ToolbarButton
                     icon={Italic}
                     label="Italic"
                     active={editor.isActive('italic')}
-                    onClick={() => editor.chain().focus().toggleItalic().run()}
+                    onClick={() => applyInlineMark('toggleItalic')}
                   />
                   <ToolbarButton
                     icon={Strikethrough}
                     label="Strikethrough"
                     active={editor.isActive('strike')}
-                    onClick={() => editor.chain().focus().toggleStrike().run()}
+                    onClick={() => applyInlineMark('toggleStrike')}
                   />
                   <div className="mx-1 h-4 w-[1px] bg-border" />
                   <ToolbarButton

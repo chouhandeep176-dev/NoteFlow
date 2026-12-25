@@ -154,16 +154,14 @@ export function NotebookWorkspacePage() {
         </Link>
 
         <div className="flex items-center gap-1.5">
-          <a
-            href={`/read/${notebook._id}`}
-            target="_blank"
-            rel="noopener noreferrer"
+          <Link
+            to={`/read/${notebook._id}`}
             className="inline-flex h-8 w-8 items-center justify-center rounded-lg border bg-card text-[#85A6B1] hover:border-[#8BD7D1] hover:text-[#414A50] dark:hover:text-[#CAEDDE] transition-colors"
             title="View in reading mode"
             aria-label="View in reading mode"
           >
             <Eye className="h-4 w-4" />
-          </a>
+          </Link>
 
           <Button
             size="icon"

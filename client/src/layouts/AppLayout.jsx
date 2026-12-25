@@ -6,7 +6,9 @@ import { cn } from '@/lib/utils';
 export function AppLayout() {
   const location = useLocation();
   const isFullBleedWorkspace =
-    location.pathname.startsWith('/editor') || location.pathname === '/ai-assistance';
+    location.pathname.startsWith('/editor') ||
+    location.pathname.startsWith('/read') ||
+    location.pathname === '/ai-assistance';
 
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground">

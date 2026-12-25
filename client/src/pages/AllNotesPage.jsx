@@ -262,16 +262,14 @@ export function AllNotesPage() {
                         Open →
                       </Link>
                       <div className="flex items-center gap-1">
-                        <a
-                          href={`/read/${nb._id}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                        <Link
+                          to={`/read/${nb._id}`}
                           className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
                           title="View notebook in reading mode"
                           aria-label="View notebook in reading mode"
                         >
                           <Eye className="h-3.5 w-3.5" />
-                        </a>
+                        </Link>
                         <Button
                           size="icon"
                           variant="ghost"
@@ -339,16 +337,14 @@ export function AllNotesPage() {
                     </div>
                   </Link>
                   <div className="flex items-center gap-1 shrink-0">
-                    <a
-                      href={`/read/${nb._id}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <Link
+                      to={`/read/${nb._id}`}
                       className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"
-                      title="Read-only view in new tab"
+                      title="View notebook in reading mode"
                       aria-label="View notebook"
                     >
                       <Eye className="h-3.5 w-3.5" />
-                    </a>
+                    </Link>
                     <Button
                       size="icon"
                       variant="ghost"

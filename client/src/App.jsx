@@ -41,11 +41,11 @@ export function App() {
 
         {/* Protected Workspace Routes */}
         <Route element={<ProtectedRoute />}>
-          <Route path="/read/:notebookId" element={<NotebookReaderPage />} />
           <Route element={<AppLayout />}>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/notes" element={<AllNotesPage />} />
             <Route path="/notebooks/:notebookId" element={<NotebookWorkspacePage />} />
+            <Route path="/read/:notebookId" element={<NotebookReaderPage />} />
             <Route path="/new" element={<NewNotePage />} />
             <Route path="/ai-assistance" element={<AiAssistancePage />} />
             <Route path="/editor" element={<NoteEditorPage />} />

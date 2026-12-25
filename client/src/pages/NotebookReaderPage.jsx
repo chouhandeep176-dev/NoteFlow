@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import { useEditor, EditorContent } from '@tiptap/react';
-import { BookOpen, Loader2, Sparkles } from 'lucide-react';
+import { ArrowLeft, BookOpen, Loader2, Pencil } from 'lucide-react';
 import { getTipTapExtensions } from '@/lib/tiptap';
 import { notebookService } from '@/services/notebookService';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 export function NotebookReaderPage() {
@@ -74,7 +75,7 @@ export function NotebookReaderPage() {
 
   if (isLoading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-background">
+      <div className="flex h-full items-center justify-center bg-background">
         <Loader2 className="h-7 w-7 animate-spin text-[#8BD7D1]" />
       </div>
     );
@@ -82,38 +83,51 @@ export function NotebookReaderPage() {
 
   if (error || !notebook) {
     return (
-      <div className="flex h-screen items-center justify-center bg-background p-6">
-        <div className="rounded-xl border bg-card p-6 text-center max-w-md">
+      <div className="flex h-full items-center justify-center bg-background p-6">
+        <div className="rounded-xl border bg-card p-6 text-center max-w-md space-y-3">
           <p className="text-sm font-medium text-destructive">
             {error || 'Notebook not found.'}
           </p>
+          <Link to="/notes">
+            <Button size="sm">Back to All Notes</Button>
+          </Link>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen flex-col bg-background text-foreground">
-      {/* Minimal Read-Only Header */}
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-[#85A6B1]/30 bg-card px-4 lg:px-6">
+    <div className="flex h-full flex-col bg-background text-foreground animate-fade-in">
+      {/* Sub-header for Reading Mode */}
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-[#85A6B1]/30 bg-card/50 px-4 lg:px-6">
         <div className="flex items-center gap-3 min-w-0">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#414A50] text-[#8BD7D1]">
-            <Sparkles className="h-4 w-4" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="truncate text-sm font-bold text-[#414A50] dark:text-[#CAEDDE]">
-              {notebook.title}
-            </h1>
-            {notebook.description && (
-              <p className="truncate text-xs text-[#85A6B1]">{notebook.description}</p>
-            )}
-          </div>
+          <Link
+            to="/notes"
+            className="inline-flex items-center gap-1 text-xs font-medium text-[#85A6B1] hover:text-[#414A50] dark:hover:text-[#CAEDDE]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            All Notes
+          </Link>
+          <span className="text-[#85A6B1]/40">/</span>
+          <h1 className="truncate text-sm font-bold text-[#414A50] dark:text-[#CAEDDE]">
+            {notebook.title}
+          </h1>
         </div>
 
-        <span className="rounded-full border border-[#8BD7D1]/50 bg-[#CAEDDE]/40 dark:bg-[#414A50] px-3 py-1 text-xs font-medium text-[#414A50] dark:text-[#CAEDDE]">
-          Reading Mode
-        </span>
-      </header>
+        <div className="flex items-center gap-2">
+          <span className="rounded-full border border-[#8BD7D1]/50 bg-[#CAEDDE]/40 dark:bg-[#414A50] px-2.5 py-0.5 text-[11px] font-medium text-[#414A50] dark:text-[#CAEDDE]">
+            Reading Mode
+          </span>
+          {activePageId && (
+            <Link to={`/editor/${activePageId}`}>
+              <Button size="sm" variant="outline" className="h-7 px-2.5 text-xs">
+                <Pencil className="h-3 w-3" />
+                Edit
+              </Button>
+            </Link>
+          )}
+        </div>
+      </div>
 
       {/* Main Content: Page Navigation + Read-Only Canvas */}
       <div className="flex flex-1 min-h-0 overflow-hidden">

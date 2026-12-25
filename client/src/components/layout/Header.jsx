@@ -5,7 +5,9 @@ import {
   BookOpen,
   FileText,
   Menu,
+  Moon,
   Search,
+  Sun,
   Trash2,
   User,
 } from 'lucide-react';
@@ -18,7 +20,7 @@ import { ALL_MOCK_PAGES, MOCK_NOTEBOOKS } from '@/data/mockNotes';
 
 export function Header() {
   const navigate = useNavigate();
-  const setMobileSidebarOpen = useAppStore((s) => s.setMobileSidebarOpen);
+  const { theme, toggleTheme, setMobileSidebarOpen } = useAppStore();
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
@@ -182,6 +184,21 @@ export function Header() {
         >
           <Archive className="h-4 w-4" />
         </NavLink>
+
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={toggleTheme}
+          aria-label="Toggle theme"
+          title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+          className="text-[#85A6B1] hover:bg-[#CAEDDE]/50 hover:text-[#414A50] dark:hover:bg-[#414A50] dark:hover:text-[#8BD7D1]"
+        >
+          {theme === 'dark' ? (
+            <Sun className="h-4 w-4 text-[#8BD7D1]" />
+          ) : (
+            <Moon className="h-4 w-4" />
+          )}
+        </Button>
 
         <Link
           to="/profile"
