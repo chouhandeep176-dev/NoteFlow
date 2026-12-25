@@ -6,15 +6,16 @@ import {
   BookOpen,
   Check,
   Code2,
-  FileText,
   Heading1,
   Heading2,
   Italic,
   List,
   ListOrdered,
   Loader2,
-  PanelLeft,
+  PanelLeftClose,
+  PanelLeftOpen,
   PanelRight,
+  Plus,
   Quote,
   Redo2,
   Save,
@@ -25,8 +26,8 @@ import {
   X,
 } from 'lucide-react';
 import { getTipTapExtensions } from '@/lib/tiptap';
-import { ALL_MOCK_PAGES, MOCK_NOTEBOOKS } from '@/data/mockNotes';
 import { notebookService } from '@/services/notebookService';
+import { useAppStore } from '@/store/useAppStore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -55,16 +56,19 @@ const MOCK_AI_RESPONSES = {
 export function NoteEditorPage() {
   const { pageId } = useParams();
   const navigate = useNavigate();
+  const setSidebarCollapsed = useAppStore((s) => s.setSidebarCollapsed);
 
   const [isLoading, setIsLoading] = useState(Boolean(pageId));
   const [isSaving, setIsSaving] = useState(false);
+  const [isCreatingPage, setIsCreatingPage] = useState(false);
   const [saveStatus, setSaveStatus] = useState('Saved');
-  const [isRealPage, setIsRealPage] = useState(false);
+  const [error, setError] = useState('');
 
-  const [notebookData, setNotebookData] = useState(MOCK_NOTEBOOKS[0]);
-  const [siblingPages, setSiblingPages] = useState(MOCK_NOTEBOOKS[0].pages);
-  const [currentTitle, setCurrentTitle] = useState(ALL_MOCK_PAGES[0].title);
-  const [wordCount, setWordCount] = useState(ALL_MOCK_PAGES[0].wordCount);
+  const [notebookData, setNotebookData] = useState(null);
+  const [noteData, setNoteData] = useState(null);
+  const [siblingPages, setSiblingPages] = useState([]);
+  const [currentTitle, setCurrentTitle] = useState('');
+  const [wordCount, setWordCount] = useState(0);
 
   const [showLeftPanel, setShowLeftPanel] = useState(true);
   const [showRightPanel, setShowRightPanel] = useState(true);
@@ -76,8 +80,13 @@ export function NoteEditorPage() {
 
   const editor = useEditor({
     extensions: getTipTapExtensions('Start typing your lecture notes...'),
-    content: ALL_MOCK_PAGES[0].content,
+    content: '',
   });
+
+  // Automatically collapse the main application sidebar when the editor opens
+  useEffect(() => {
+    setSidebarCollapsed(true);
+  }, [setSidebarCollapsed]);
 
   useEffect(() => {
     let active = true;
@@ -85,34 +94,21 @@ export function NoteEditorPage() {
     async function loadPage() {
       if (!pageId) {
         setIsLoading(false);
-        setIsRealPage(false);
-        return;
-      }
-
-      // Check if it's a mock demo page ID
-      const mockMatch = ALL_MOCK_PAGES.find((p) => p.id === pageId);
-      if (mockMatch) {
-        const nb = MOCK_NOTEBOOKS.find((n) => n.id === mockMatch.notebookId) || MOCK_NOTEBOOKS[0];
-        setIsRealPage(false);
-        setNotebookData(nb);
-        setSiblingPages(nb.pages);
-        setCurrentTitle(mockMatch.title);
-        setWordCount(mockMatch.wordCount);
-        editor?.commands.setContent(mockMatch.content);
-        setIsLoading(false);
         return;
       }
 
       setIsLoading(true);
+      setError('');
       try {
         const res = await notebookService.getPageById(pageId);
         if (!active) return;
 
-        setIsRealPage(true);
-        if (res.notebook) setNotebookData(res.notebook);
+        setNotebookData(res.notebook);
+        setNoteData(res.note);
         setSiblingPages(res.pages || []);
-        setCurrentTitle(res.page.pageTitle);
+        setCurrentTitle(res.page.pageTitle || 'Untitled Slide');
         setWordCount(res.page.wordCount || 0);
+        setSaveStatus('Saved');
         if (editor && res.page.content) {
           editor.commands.setContent(res.page.content);
         }
@@ -123,9 +119,9 @@ export function NoteEditorPage() {
             text: `Ready to assist with "${res.page.pageTitle}". Choose a quick action or type a custom prompt below.`,
           },
         ]);
-      } catch {
+      } catch (err) {
         if (!active) return;
-        setIsRealPage(false);
+        setError(err.response?.data?.message || 'Unable to load note page.');
       } finally {
         if (active) setIsLoading(false);
       }
@@ -138,21 +134,50 @@ export function NoteEditorPage() {
   }, [pageId, editor]);
 
   const handleSavePage = async () => {
-    if (!editor || !isRealPage || !pageId) return;
+    if (!editor || !pageId) return;
     setIsSaving(true);
     setSaveStatus('Saving...');
     try {
       const res = await notebookService.updatePage(pageId, {
-        pageTitle: currentTitle,
+        pageTitle: currentTitle.trim() || 'Untitled Slide',
         content: editor.getJSON(),
         createVersion: true,
       });
       setWordCount(res.page?.wordCount ?? wordCount);
+      setSiblingPages((prev) =>
+        prev.map((pg) =>
+          pg._id === res.page._id
+            ? {
+                ...pg,
+                pageTitle: res.page.pageTitle,
+                plainText: res.page.plainText,
+                wordCount: res.page.wordCount,
+              }
+            : pg
+        )
+      );
       setSaveStatus('Saved');
     } catch {
       setSaveStatus('Save failed');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleCreateNewPage = async () => {
+    if (!noteData?._id || isCreatingPage) return;
+    setIsCreatingPage(true);
+    try {
+      const res = await notebookService.createPage({
+        noteId: noteData._id,
+        pageTitle: `Slide ${siblingPages.length + 1}`,
+      });
+      if (res.page?._id) {
+        setSiblingPages((prev) => [...prev, res.page]);
+        navigate(`/editor/${res.page._id}`);
+      }
+    } finally {
+      setIsCreatingPage(false);
     }
   };
 
@@ -213,13 +238,28 @@ export function NoteEditorPage() {
     );
   }
 
+  if (error || !pageId) {
+    return (
+      <div className="flex h-full items-center justify-center p-6">
+        <div className="rounded-xl border bg-card p-6 text-center max-w-md space-y-3">
+          <p className="text-sm font-medium text-destructive">
+            {error || 'Select a notebook page to start editing.'}
+          </p>
+          <Button size="sm" onClick={() => navigate('/notes')}>
+            Go to All Notes
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-full flex-col overflow-hidden animate-fade-in">
       {/* Mobile / Tablet Panel Switcher */}
       <div className="flex items-center justify-between border-b bg-card px-3 py-2 lg:hidden">
         <div className="inline-flex rounded-lg bg-secondary p-0.5 text-xs font-medium">
           {[
-            { id: 'pages', label: 'Pages' },
+            { id: 'pages', label: 'Slides' },
             { id: 'editor', label: 'Editor' },
             { id: 'ai', label: 'AI Assistant' },
           ].map((tab) => (
@@ -236,50 +276,94 @@ export function NoteEditorPage() {
             </button>
           ))}
         </div>
-        {notebookData?.courseCode && <Badge variant="outline">{notebookData.courseCode}</Badge>}
+        <span className="truncate text-xs font-medium text-muted-foreground max-w-[120px]">
+          {notebookData?.title}
+        </span>
       </div>
 
       {/* Three-Panel Workspace */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        {/* LEFT PANEL: Notebook & Page Navigation */}
+        {/* LEFT PANEL: Slide-style Page Navigation */}
         <aside
           className={cn(
             'border-r bg-card/40 flex-col shrink-0 transition-all duration-200',
-            mobileTab === 'pages' ? 'flex w-full lg:w-60' : 'hidden',
-            showLeftPanel ? 'lg:flex lg:w-60' : 'lg:hidden'
+            mobileTab === 'pages' ? 'flex w-full lg:w-64' : 'hidden',
+            showLeftPanel ? 'lg:flex lg:w-64' : 'lg:hidden'
           )}
         >
-          <div className="flex items-center justify-between border-b px-3.5 py-2.5">
+          <div className="flex items-center justify-between border-b px-3 py-2.5">
             <div className="flex items-center gap-2 min-w-0">
               <BookOpen className="h-4 w-4 text-[#8BD7D1] shrink-0" />
               <span className="truncate text-xs font-semibold">{notebookData?.title}</span>
             </div>
+            <button
+              type="button"
+              onClick={() => setShowLeftPanel(false)}
+              className="hidden lg:inline-flex h-7 w-7 items-center justify-center rounded-md text-[#85A6B1] hover:bg-secondary hover:text-foreground"
+              title="Collapse pages sidebar"
+              aria-label="Collapse pages sidebar"
+            >
+              <PanelLeftClose className="h-4 w-4" />
+            </button>
           </div>
 
-          <div className="flex-1 overflow-y-auto p-2 space-y-1">
-            {siblingPages.map((pg) => {
-              const id = pg._id || pg.id;
-              const title = pg.pageTitle || pg.title;
-              const isSelected = id === pageId;
+          <div className="p-2.5 border-b">
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleCreateNewPage}
+              disabled={isCreatingPage}
+              className="w-full h-8 text-xs bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
+            >
+              {isCreatingPage ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Plus className="h-3.5 w-3.5" />
+              )}
+              + New Page
+            </Button>
+          </div>
+
+          {/* PowerPoint-style Slide Cards */}
+          <div className="flex-1 overflow-y-auto p-2.5 space-y-2.5">
+            {siblingPages.map((pg, idx) => {
+              const isSelected = pg._id === pageId;
               return (
                 <button
-                  key={id}
+                  key={pg._id}
                   type="button"
                   onClick={() => {
-                    navigate(`/editor/${id}`);
+                    navigate(`/editor/${pg._id}`);
                     setMobileTab('editor');
                   }}
                   className={cn(
-                    'flex w-full items-start gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors',
+                    'group w-full rounded-xl border p-2.5 text-left transition-all',
                     isSelected
-                      ? 'bg-[#CAEDDE]/60 text-[#414A50] dark:bg-[#414A50] dark:text-[#CAEDDE] font-medium'
-                      : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                      ? 'border-[#8BD7D1] bg-[#CAEDDE]/40 dark:bg-[#414A50] shadow-sm ring-1 ring-[#8BD7D1]'
+                      : 'border-[#85A6B1]/25 bg-card hover:border-[#8BD7D1]/60'
                   )}
                 >
-                  <FileText className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-                  <div className="min-w-0">
-                    <p className="truncate">{title}</p>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span
+                      className={cn(
+                        'inline-flex h-5 min-w-[20px] items-center justify-center rounded px-1.5 text-[10px] font-bold',
+                        isSelected
+                          ? 'bg-[#414A50] text-[#8BD7D1]'
+                          : 'bg-secondary text-muted-foreground'
+                      )}
+                    >
+                      {idx + 1}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground">
+                      {pg.wordCount || 0}w
+                    </span>
                   </div>
+                  <p className="truncate text-xs font-semibold text-foreground">
+                    {pg.pageTitle}
+                  </p>
+                  <p className="mt-1 line-clamp-2 text-[10px] text-muted-foreground min-h-[26px]">
+                    {pg.plainText || 'Empty slide — click to start writing...'}
+                  </p>
                 </button>
               );
             })}
@@ -296,17 +380,18 @@ export function NoteEditorPage() {
           {/* Editor Top Bar & Formatting Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-card/30 px-3 py-2">
             <div className="flex items-center gap-1 flex-wrap">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="hidden lg:inline-flex h-8 w-8 text-muted-foreground"
-                onClick={() => setShowLeftPanel((v) => !v)}
-                title="Toggle notebook pages panel"
-              >
-                <PanelLeft className="h-4 w-4" />
-              </Button>
-
-              <div className="mx-1 hidden h-4 w-[1px] bg-border lg:block" />
+              {!showLeftPanel && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="hidden lg:inline-flex h-8 w-8 text-[#85A6B1]"
+                  onClick={() => setShowLeftPanel(true)}
+                  title="Expand pages sidebar"
+                  aria-label="Expand pages sidebar"
+                >
+                  <PanelLeftOpen className="h-4 w-4" />
+                </Button>
+              )}
 
               {editor && (
                 <>
@@ -384,18 +469,15 @@ export function NoteEditorPage() {
               <span className="hidden sm:inline text-[11px] text-muted-foreground">
                 {wordCount} words · {saveStatus}
               </span>
-              {isRealPage && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleSavePage}
-                  disabled={isSaving}
-                  className="h-7 px-2.5 text-xs"
-                >
-                  <Save className="h-3.5 w-3.5" />
-                  {isSaving ? 'Saving...' : 'Save'}
-                </Button>
-              )}
+              <Button
+                size="sm"
+                onClick={handleSavePage}
+                disabled={isSaving}
+                className="h-7 px-3 text-xs bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
+              >
+                <Save className="h-3.5 w-3.5" />
+                {isSaving ? 'Saving...' : 'Save'}
+              </Button>
               <Button
                 variant="ghost"
                 size="icon"
@@ -410,16 +492,16 @@ export function NoteEditorPage() {
 
           {/* TipTap Document Canvas */}
           <div className="flex-1 overflow-y-auto px-6 py-8 md:px-12">
-            <div className="mx-auto max-w-3xl">
-              <div className="mb-4 flex items-center gap-2 text-xs text-muted-foreground">
-                {notebookData?.courseCode && (
-                  <>
-                    <Badge variant="secondary">{notebookData.courseCode}</Badge>
-                    <span>/</span>
-                  </>
-                )}
-                <span>{notebookData?.title}</span>
-              </div>
+            <div className="mx-auto max-w-3xl space-y-4">
+              <Input
+                value={currentTitle}
+                onChange={(e) => {
+                  setCurrentTitle(e.target.value);
+                  setSaveStatus('Unsaved');
+                }}
+                placeholder="Page title..."
+                className="border-none bg-transparent px-0 text-2xl font-bold tracking-tight shadow-none focus-visible:ring-0"
+              />
               <EditorContent editor={editor} />
             </div>
           </div>
@@ -443,7 +525,6 @@ export function NoteEditorPage() {
             </Badge>
           </div>
 
-          {/* AI Quick Actions */}
           <div className="border-b p-3 space-y-2">
             <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Quick Actions
@@ -462,7 +543,6 @@ export function NoteEditorPage() {
             </div>
           </div>
 
-          {/* Chat Thread & Preview/Apply Card */}
           <div className="flex-1 overflow-y-auto p-3 space-y-3">
             {aiMessages.map((msg) => (
               <div
@@ -519,7 +599,6 @@ export function NoteEditorPage() {
             )}
           </div>
 
-          {/* Custom AI Prompt Input */}
           <form onSubmit={handleCustomPrompt} className="border-t p-3 flex gap-2 bg-background/60">
             <Input
               value={aiPrompt}

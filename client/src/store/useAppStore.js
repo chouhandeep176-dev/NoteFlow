@@ -32,6 +32,7 @@ export const useAppStore = create((set) => ({
   isSidebarCollapsed: false,
   toggleSidebarCollapse: () =>
     set((state) => ({ isSidebarCollapsed: !state.isSidebarCollapsed })),
+  setSidebarCollapsed: (collapsed) => set({ isSidebarCollapsed: collapsed }),
 
   isMobileSidebarOpen: false,
   setMobileSidebarOpen: (open) => set({ isMobileSidebarOpen: open }),

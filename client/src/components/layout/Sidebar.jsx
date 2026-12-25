@@ -5,6 +5,8 @@ import {
   ChevronRight,
   FolderOpen,
   LayoutDashboard,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Sparkles,
   User,
@@ -16,7 +18,12 @@ import { useAuthStore } from '@/store/useAuthStore';
 import { useNotebookStore } from '@/store/useNotebookStore';
 
 export function Sidebar() {
-  const { isSidebarCollapsed, isMobileSidebarOpen, setMobileSidebarOpen } = useAppStore();
+  const {
+    isSidebarCollapsed,
+    toggleSidebarCollapse,
+    isMobileSidebarOpen,
+    setMobileSidebarOpen,
+  } = useAppStore();
   const user = useAuthStore((s) => s.user);
   const { notebooks, hasLoaded, fetchNotebooks } = useNotebookStore();
 
@@ -43,27 +50,44 @@ export function Sidebar() {
 
     return (
       <div className="flex h-full flex-col bg-card border-r border-border/80">
-        {/* Brand Header (only place NoteFlow appears) */}
+        {/* Brand Header (only place NoteFlow appears) + Collapse/Expand Icon */}
         <div
           className={cn(
-            'flex h-14 items-center border-b px-3.5',
+            'flex h-14 items-center border-b px-3',
             collapsed ? 'justify-center' : 'justify-between'
           )}
         >
-          <Link
-            to="/"
-            onClick={closeMobile}
-            className="flex items-center gap-2.5 font-semibold tracking-tight"
-          >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#414A50] text-[#8BD7D1] shadow-sm">
-              <Sparkles className="h-4 w-4" />
-            </div>
-            {!collapsed && (
+          {!collapsed && (
+            <Link
+              to="/"
+              onClick={closeMobile}
+              className="flex items-center gap-2.5 font-semibold tracking-tight"
+            >
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#414A50] text-[#8BD7D1] shadow-sm">
+                <Sparkles className="h-4 w-4" />
+              </div>
               <span className="text-base text-[#414A50] dark:text-[#CAEDDE]">
                 NoteFlow
               </span>
-            )}
-          </Link>
+            </Link>
+          )}
+
+          {!isMobile && (
+            <button
+              type="button"
+              onClick={toggleSidebarCollapse}
+              className="hidden md:inline-flex h-8 w-8 items-center justify-center rounded-lg text-[#85A6B1] hover:bg-[#CAEDDE]/50 hover:text-[#414A50] dark:hover:bg-[#414A50] dark:hover:text-[#8BD7D1] transition-colors"
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {collapsed ? (
+                <PanelLeftOpen className="h-4 w-4" />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" />
+              )}
+            </button>
+          )}
+
           {isMobile && (
             <button
               onClick={closeMobile}

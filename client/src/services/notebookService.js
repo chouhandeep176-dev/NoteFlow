@@ -16,6 +16,38 @@ export const notebookService = {
     return data;
   },
 
+  async updateNotebook(id, payload) {
+    const { data } = await apiClient.patch(`/notebooks/${id}`, payload);
+    return data;
+  },
+
+  async deleteNotebook(id, permanent = false) {
+    const { data } = await apiClient.delete(`/notebooks/${id}`, {
+      params: permanent ? { permanent: true } : undefined,
+    });
+    return data;
+  },
+
+  async restoreNotebook(id) {
+    const { data } = await apiClient.patch(`/notebooks/${id}/restore`);
+    return data;
+  },
+
+  async archiveNotebook(id) {
+    const { data } = await apiClient.patch(`/notebooks/${id}/archive`);
+    return data;
+  },
+
+  async unarchiveNotebook(id) {
+    const { data } = await apiClient.patch(`/notebooks/${id}/unarchive`);
+    return data;
+  },
+
+  async createPage(payload) {
+    const { data } = await apiClient.post('/pages', payload);
+    return data;
+  },
+
   async getPageById(pageId) {
     const { data } = await apiClient.get(`/pages/${pageId}`);
     return data;

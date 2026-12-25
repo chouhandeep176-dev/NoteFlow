@@ -27,8 +27,8 @@ export function NewNotePage() {
   const [mode, setMode] = useState(
     initialMode === 'template' || initialMode === 'ai' ? initialMode : 'blank'
   );
-  const [notebookTitle, setNotebookTitle] = useState('');
-  const [courseCode, setCourseCode] = useState('');
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
   const [selectedTemplate, setSelectedTemplate] = useState(NOTE_TEMPLATES[0].id);
   const [aiPrompt, setAiPrompt] = useState('');
 
@@ -52,8 +52,11 @@ export function NewNotePage() {
 
   const validate = () => {
     const nextErrors = {};
-    if (notebookTitle.trim().length < 2) {
-      nextErrors.notebookTitle = 'Notebook title must be at least 2 characters.';
+    if (title.trim().length < 2) {
+      nextErrors.title = 'Title is required (at least 2 characters).';
+    }
+    if (description.trim().length < 2) {
+      nextErrors.description = 'Description is required (at least 2 characters).';
     }
     if (mode === 'ai' && aiPrompt.trim().length < 3) {
       nextErrors.aiPrompt = 'Please enter a topic or prompt for AI note creation.';
@@ -70,8 +73,8 @@ export function NewNotePage() {
     setIsCreating(true);
     try {
       const payload = {
-        title: notebookTitle.trim(),
-        courseCode: courseCode.trim(),
+        title: title.trim(),
+        description: description.trim(),
         mode,
         ...(mode === 'template' ? { templateId: selectedTemplate } : {}),
         ...(mode === 'ai' ? { aiPrompt: aiPrompt.trim() } : {}),
@@ -163,7 +166,7 @@ export function NewNotePage() {
         </div>
       </div>
 
-      {/* Notebook Creation Form */}
+      {/* Notebook Creation Form (Title* & Description* only) */}
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
@@ -172,53 +175,58 @@ export function NewNotePage() {
             {mode === 'ai' && 'New Notebook — Make with AI'}
           </CardTitle>
           <CardDescription>
-            Enter a notebook title and configure how your first page will be initialized.
+            Enter a title and description for your new notebook.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleCreateNotebook} className="space-y-5">
+          <form onSubmit={handleCreateNotebook} className="space-y-4">
             {serverError && (
               <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
                 {serverError}
               </div>
             )}
 
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="space-y-1.5 sm:col-span-2">
-                <label className="text-xs font-medium text-muted-foreground">
-                  Notebook Title <span className="text-destructive">*</span>
-                </label>
-                <Input
-                  value={notebookTitle}
-                  onChange={(e) => {
-                    setNotebookTitle(e.target.value);
-                    if (errors.notebookTitle) {
-                      setErrors((prev) => ({ ...prev, notebookTitle: undefined }));
-                    }
-                  }}
-                  placeholder="e.g., Algorithms & Data Structures"
-                  disabled={isCreating}
-                />
-                {errors.notebookTitle && (
-                  <p className="text-xs text-destructive">{errors.notebookTitle}</p>
-                )}
-              </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">
+                Title <span className="text-destructive">*</span>
+              </label>
+              <Input
+                value={title}
+                onChange={(e) => {
+                  setTitle(e.target.value);
+                  if (errors.title) setErrors((p) => ({ ...p, title: undefined }));
+                }}
+                placeholder="e.g., Algorithms & Data Structures"
+                disabled={isCreating}
+              />
+              {errors.title && (
+                <p className="text-xs text-destructive">{errors.title}</p>
+              )}
+            </div>
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-medium text-muted-foreground">
-                  Course Code <span className="opacity-70">(optional)</span>
-                </label>
-                <Input
-                  value={courseCode}
-                  onChange={(e) => setCourseCode(e.target.value)}
-                  placeholder="e.g., CS 301"
-                  disabled={isCreating}
-                />
-              </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-muted-foreground">
+                Description <span className="text-destructive">*</span>
+              </label>
+              <Textarea
+                value={description}
+                onChange={(e) => {
+                  setDescription(e.target.value);
+                  if (errors.description) {
+                    setErrors((p) => ({ ...p, description: undefined }));
+                  }
+                }}
+                placeholder="e.g., Lecture notes, problem sets, and midterm review."
+                className="min-h-[84px]"
+                disabled={isCreating}
+              />
+              {errors.description && (
+                <p className="text-xs text-destructive">{errors.description}</p>
+              )}
             </div>
 
             {mode === 'template' && (
-              <div className="space-y-2">
+              <div className="space-y-2 pt-1">
                 <label className="text-xs font-medium text-muted-foreground">
                   Select a Study Template
                 </label>
@@ -250,7 +258,7 @@ export function NewNotePage() {
             )}
 
             {mode === 'ai' && (
-              <div className="space-y-4">
+              <div className="space-y-4 pt-1">
                 <div className="space-y-1.5">
                   <label className="text-xs font-medium text-muted-foreground">
                     Topic or AI Prompt <span className="text-destructive">*</span>
@@ -260,7 +268,7 @@ export function NewNotePage() {
                     onChange={(e) => {
                       setAiPrompt(e.target.value);
                       if (errors.aiPrompt) {
-                        setErrors((prev) => ({ ...prev, aiPrompt: undefined }));
+                        setErrors((p) => ({ ...p, aiPrompt: undefined }));
                       }
                     }}
                     placeholder="e.g., Create comprehensive lecture notes on Dijkstra's algorithm with time complexity, edge cases, and a step-by-step example..."

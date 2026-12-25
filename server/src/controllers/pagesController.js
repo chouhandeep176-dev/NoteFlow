@@ -2,7 +2,12 @@ import mongoose from 'mongoose';
 import { z } from 'zod';
 import { Notebook, Note, NotePage } from '../models/index.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { autosavePage } from '../services/noteService.js';
+import { addPageToNote, autosavePage } from '../services/noteService.js';
+
+const createPageSchema = z.object({
+  noteId: z.string().min(1, 'noteId is required'),
+  pageTitle: z.string().trim().min(1).max(200).optional(),
+});
 
 const updatePageSchema = z.object({
   pageTitle: z.string().trim().min(1).max(200).optional(),
@@ -28,6 +33,42 @@ export const listPages = asyncHandler(async (req, res) => {
   });
 });
 
+export const createPage = asyncHandler(async (req, res) => {
+  const parsed = createPageSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: parsed.error.issues[0]?.message || 'Invalid page details.',
+    });
+  }
+
+  const existingNote = await Note.findOne({
+    _id: parsed.data.noteId,
+    userId: req.user._id,
+    isDeleted: false,
+  }).select('pages');
+
+  if (!existingNote) {
+    return res.status(404).json({
+      success: false,
+      message: 'Note not found or access denied.',
+    });
+  }
+
+  const defaultTitle = `Slide ${existingNote.pages.length + 1}`;
+  const { note, page } = await addPageToNote({
+    userId: req.user._id,
+    noteObjectId: existingNote._id,
+    pageTitle: parsed.data.pageTitle || defaultTitle,
+  });
+
+  return res.status(201).json({
+    success: true,
+    page,
+    note,
+  });
+});
+
 export const getPageById = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const query = mongoose.isValidObjectId(id)
@@ -46,7 +87,7 @@ export const getPageById = asyncHandler(async (req, res) => {
     Note.findOne({ _id: page.noteId, userId: req.user._id }).lean(),
     NotePage.find({ noteId: page.noteId, userId: req.user._id })
       .sort({ pageOrder: 1 })
-      .select('pageId pageTitle pageOrder wordCount updatedAt')
+      .select('pageId pageTitle plainText pageOrder wordCount updatedAt')
       .lean(),
   ]);
 

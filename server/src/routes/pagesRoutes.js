@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import {
+  createPage,
   getPageById,
   listPages,
   updatePage,
@@ -11,6 +12,7 @@ const router = Router();
 router.use(requireAuth);
 
 router.get('/', listPages);
+router.post('/', createPage);
 router.get('/:id', getPageById);
 router.patch('/:id', updatePage);
 

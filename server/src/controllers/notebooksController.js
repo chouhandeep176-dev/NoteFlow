@@ -17,8 +17,11 @@ const createNotebookSchema = z
       .trim()
       .min(2, 'Notebook title must be at least 2 characters')
       .max(120, 'Notebook title must be under 120 characters'),
-    courseCode: z.string().trim().max(30).optional().default(''),
-    description: z.string().trim().max(500).optional().default(''),
+    description: z
+      .string()
+      .trim()
+      .min(2, 'Description must be at least 2 characters')
+      .max(500, 'Description must be under 500 characters'),
     color: z.string().trim().max(30).optional().default('#8BD7D1'),
     mode: z.enum(['blank', 'template', 'ai']).default('blank'),
     noteTitle: z.string().trim().max(200).optional(),
@@ -32,6 +35,21 @@ const createNotebookSchema = z
       path: ['aiPrompt'],
     }
   );
+
+const updateNotebookSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(2, 'Notebook title must be at least 2 characters')
+    .max(120)
+    .optional(),
+  description: z
+    .string()
+    .trim()
+    .min(2, 'Description must be at least 2 characters')
+    .max(500)
+    .optional(),
+});
 
 export const listNotebooks = asyncHandler(async (req, res) => {
   const result = await listUserNotebooksPaginated(req.user._id, req.query);
@@ -63,7 +81,7 @@ export const getNotebookById = asyncHandler(async (req, res) => {
     .sort({ isPinned: -1, updatedAt: -1 })
     .populate({
       path: 'pages.pageId',
-      select: 'pageId pageTitle wordCount pageOrder updatedAt',
+      select: 'pageId pageTitle plainText wordCount pageOrder updatedAt',
     })
     .lean();
 
@@ -85,7 +103,6 @@ export const createNotebook = asyncHandler(async (req, res) => {
 
   const {
     title,
-    courseCode,
     description,
     color,
     mode,
@@ -97,14 +114,13 @@ export const createNotebook = asyncHandler(async (req, res) => {
   const notebook = await Notebook.create({
     userId: req.user._id,
     title,
-    courseCode,
     description,
     color,
   });
 
   let initialContent;
   let resolvedNoteTitle = noteTitle || `${title} — Notes`;
-  let resolvedPageTitle = 'Page 1';
+  let resolvedPageTitle = 'Slide 1';
 
   if (mode === 'template') {
     initialContent = getTemplateTipTapDoc(templateId, title);
@@ -133,4 +149,105 @@ export const createNotebook = asyncHandler(async (req, res) => {
     note,
     page,
   });
+});
+
+export const updateNotebook = asyncHandler(async (req, res) => {
+  const parsed = updateNotebookSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: parsed.error.issues[0]?.message || 'Invalid notebook update.',
+    });
+  }
+
+  const notebook = await Notebook.findOneAndUpdate(
+    { _id: req.params.id, userId: req.user._id, isDeleted: false },
+    { $set: parsed.data },
+    { new: true }
+  );
+
+  if (!notebook) {
+    return res.status(404).json({
+      success: false,
+      message: 'Notebook not found.',
+    });
+  }
+
+  return res.status(200).json({
+    success: true,
+    notebook,
+  });
+});
+
+export const softDeleteNotebook = asyncHandler(async (req, res) => {
+  if (req.query.permanent === 'true') {
+    const deleted = await Notebook.findOneAndDelete({
+      _id: req.params.id,
+      userId: req.user._id,
+    });
+    if (!deleted) {
+      return res.status(404).json({ success: false, message: 'Notebook not found.' });
+    }
+    const notes = await Note.find({ notebookId: deleted._id, userId: req.user._id }).select('_id');
+    const noteIds = notes.map((n) => n._id);
+    await Promise.all([
+      NotePage.deleteMany({ noteId: { $in: noteIds }, userId: req.user._id }),
+      Note.deleteMany({ notebookId: deleted._id, userId: req.user._id }),
+    ]);
+    return res.status(200).json({ success: true, message: 'Notebook permanently deleted.' });
+  }
+
+  const notebook = await Notebook.findOneAndUpdate(
+    { _id: req.params.id, userId: req.user._id, isDeleted: false },
+    { $set: { isDeleted: true, deletedAt: new Date() } },
+    { new: true }
+  );
+
+  if (!notebook) {
+    return res.status(404).json({ success: false, message: 'Notebook not found.' });
+  }
+
+  return res.status(200).json({ success: true, notebook });
+});
+
+export const restoreNotebook = asyncHandler(async (req, res) => {
+  const notebook = await Notebook.findOneAndUpdate(
+    { _id: req.params.id, userId: req.user._id, isDeleted: true },
+    { $set: { isDeleted: false, deletedAt: null } },
+    { new: true }
+  );
+
+  if (!notebook) {
+    return res.status(404).json({ success: false, message: 'Notebook not found in Trash.' });
+  }
+
+  return res.status(200).json({ success: true, notebook });
+});
+
+export const archiveNotebook = asyncHandler(async (req, res) => {
+  const notebook = await Notebook.findOneAndUpdate(
+    { _id: req.params.id, userId: req.user._id, isDeleted: false },
+    { $set: { isArchived: true, archivedAt: new Date() } },
+    { new: true }
+  );
+
+  if (!notebook) {
+    return res.status(404).json({ success: false, message: 'Notebook not found.' });
+  }
+
+  return res.status(200).json({ success: true, notebook });
+});
+
+export const unarchiveNotebook = asyncHandler(async (req, res) => {
+  const notebook = await Notebook.findOneAndUpdate(
+    { _id: req.params.id, userId: req.user._id, isDeleted: false, isArchived: true },
+    { $set: { isArchived: false, archivedAt: null } },
+    { new: true }
+  );
+
+  if (!notebook) {
+    return res.status(404).json({ success: false, message: 'Notebook not found in Archive.' });
+  }
+
+  return res.status(200).json({ success: true, notebook });
 });

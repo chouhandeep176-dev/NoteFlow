@@ -1,16 +1,42 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BookOpen, Clock, LayoutGrid, List, Loader2, Plus } from 'lucide-react';
+import {
+  Archive,
+  BookOpen,
+  Check,
+  Clock,
+  LayoutGrid,
+  List,
+  Loader2,
+  Pencil,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { notebookService } from '@/services/notebookService';
 import { useNotebookStore } from '@/store/useNotebookStore';
 import { cn } from '@/lib/utils';
 
 export function AllNotesPage() {
-  const { notebooks, isLoading, hasLoaded, fetchNotebooks } = useNotebookStore();
+  const {
+    notebooks,
+    isLoading,
+    hasLoaded,
+    fetchNotebooks,
+    updateNotebookInStore,
+    removeNotebookFromStore,
+  } = useNotebookStore();
+
   const [viewMode, setViewMode] = useState('grid');
-  const [courseFilter, setCourseFilter] = useState('ALL');
+  const [editingId, setEditingId] = useState(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [busyId, setBusyId] = useState(null);
+  const [actionError, setActionError] = useState('');
 
   useEffect(() => {
     if (!hasLoaded) {
@@ -18,15 +44,75 @@ export function AllNotesPage() {
     }
   }, [hasLoaded, fetchNotebooks]);
 
-  const courseCodes = Array.from(
-    new Set(notebooks.map((nb) => nb.courseCode).filter(Boolean))
-  );
-  const courses = ['ALL', ...courseCodes];
+  const startEdit = (e, nb) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setEditingId(nb._id);
+    setEditTitle(nb.title);
+    setEditDescription(nb.description || '');
+    setActionError('');
+  };
 
-  const filteredNotebooks =
-    courseFilter === 'ALL'
-      ? notebooks
-      : notebooks.filter((nb) => nb.courseCode === courseFilter);
+  const cancelEdit = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setEditingId(null);
+  };
+
+  const handleSaveEdit = async (e, id) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (editTitle.trim().length < 2 || editDescription.trim().length < 2) {
+      setActionError('Title and description must each be at least 2 characters.');
+      return;
+    }
+    setBusyId(id);
+    setActionError('');
+    try {
+      const res = await notebookService.updateNotebook(id, {
+        title: editTitle.trim(),
+        description: editDescription.trim(),
+      });
+      if (res.notebook) {
+        updateNotebookInStore(res.notebook);
+      }
+      setEditingId(null);
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Failed to update notebook.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleArchive = async (e, id) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setBusyId(id);
+    setActionError('');
+    try {
+      await notebookService.archiveNotebook(id);
+      removeNotebookFromStore(id);
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Failed to archive notebook.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDelete = async (e, id) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setBusyId(id);
+    setActionError('');
+    try {
+      await notebookService.deleteNotebook(id);
+      removeNotebookFromStore(id);
+    } catch (err) {
+      setActionError(err.response?.data?.message || 'Failed to move notebook to Trash.');
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 animate-fade-in">
@@ -34,7 +120,7 @@ export function AllNotesPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">All Notes &amp; Notebooks</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Organize your courses, lecture pages, and revision materials.
+            Organize your notebooks, edit details, archive completed work, or move items to Trash.
           </p>
         </div>
 
@@ -77,23 +163,9 @@ export function AllNotesPage() {
         </div>
       </div>
 
-      {courses.length > 1 && (
-        <div className="flex flex-wrap gap-2">
-          {courses.map((code) => (
-            <button
-              key={code}
-              type="button"
-              onClick={() => setCourseFilter(code)}
-              className={cn(
-                'rounded-full px-3 py-1 text-xs font-medium transition-colors border',
-                courseFilter === code
-                  ? 'bg-[#414A50] text-[#CAEDDE] border-[#414A50]'
-                  : 'bg-card text-muted-foreground hover:text-foreground hover:bg-secondary'
-              )}
-            >
-              {code === 'ALL' ? 'All Courses' : code}
-            </button>
-          ))}
+      {actionError && (
+        <div className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive">
+          {actionError}
         </div>
       )}
 
@@ -101,13 +173,13 @@ export function AllNotesPage() {
         <div className="flex h-48 items-center justify-center">
           <Loader2 className="h-6 w-6 animate-spin text-[#8BD7D1]" />
         </div>
-      ) : filteredNotebooks.length === 0 ? (
+      ) : notebooks.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-14 text-center">
             <BookOpen className="h-10 w-10 text-[#85A6B1]/60 mb-3" />
             <p className="text-sm font-semibold">No notebooks found</p>
             <p className="text-xs text-muted-foreground mt-1 mb-4">
-              Create your first notebook to organize your notes.
+              Create your first notebook to start organizing your notes.
             </p>
             <Link to="/new">
               <Button size="sm" className="bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90">
@@ -118,79 +190,172 @@ export function AllNotesPage() {
         </Card>
       ) : viewMode === 'grid' ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredNotebooks.map((nb) => (
-            <Link key={nb._id} to={`/notebooks/${nb._id}`} className="group">
-              <Card className="h-full hover:border-[#8BD7D1] hover:shadow-md">
-                <CardHeader>
-                  <div className="flex items-center justify-between">
-                    {nb.courseCode ? (
-                      <Badge variant="outline" className="gap-1.5">
-                        <span
-                          className="h-2 w-2 rounded-full"
-                          style={{ backgroundColor: nb.color || '#8BD7D1' }}
-                        />
-                        {nb.courseCode}
-                      </Badge>
-                    ) : (
-                      <span
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: nb.color || '#8BD7D1' }}
-                      />
-                    )}
-                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                      <Clock className="h-3 w-3" />
-                      {new Date(nb.updatedAt).toLocaleDateString()}
-                    </span>
-                  </div>
-                  <CardTitle className="mt-2 text-base group-hover:text-[#414A50] dark:group-hover:text-[#8BD7D1] transition-colors">
-                    {nb.title}
-                  </CardTitle>
-                  {nb.description && (
-                    <CardDescription className="line-clamp-2 text-xs">
-                      {nb.description}
-                    </CardDescription>
-                  )}
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <span className="text-xs font-medium text-[#85A6B1] group-hover:text-[#414A50] dark:group-hover:text-[#8BD7D1] transition-colors">
-                    Open notebook →
-                  </span>
-                </CardContent>
+          {notebooks.map((nb) => {
+            const isEditing = editingId === nb._id;
+            const isBusy = busyId === nb._id;
+
+            return (
+              <Card key={nb._id} className="flex flex-col justify-between hover:border-[#8BD7D1] hover:shadow-md">
+                {isEditing ? (
+                  <CardContent className="p-5 space-y-3">
+                    <Input
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      placeholder="Notebook title"
+                      disabled={isBusy}
+                    />
+                    <Textarea
+                      value={editDescription}
+                      onChange={(e) => setEditDescription(e.target.value)}
+                      placeholder="Short description"
+                      className="min-h-[72px]"
+                      disabled={isBusy}
+                    />
+                    <div className="flex justify-end gap-2">
+                      <Button size="sm" variant="ghost" onClick={cancelEdit} disabled={isBusy}>
+                        <X className="h-3.5 w-3.5" />
+                        Cancel
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={(e) => handleSaveEdit(e, nb._id)}
+                        disabled={isBusy}
+                        className="bg-[#414A50] text-[#CAEDDE]"
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                        Save
+                      </Button>
+                    </div>
+                  </CardContent>
+                ) : (
+                  <>
+                    <Link to={`/notebooks/${nb._id}`} className="group flex-1">
+                      <CardHeader>
+                        <div className="flex items-center justify-between">
+                          <span
+                            className="h-2.5 w-2.5 rounded-full"
+                            style={{ backgroundColor: nb.color || '#8BD7D1' }}
+                          />
+                          <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <Clock className="h-3 w-3" />
+                            {new Date(nb.updatedAt).toLocaleDateString()}
+                          </span>
+                        </div>
+                        <CardTitle className="mt-2 text-base group-hover:text-[#414A50] dark:group-hover:text-[#8BD7D1] transition-colors">
+                          {nb.title}
+                        </CardTitle>
+                        <CardDescription className="line-clamp-2 text-xs">
+                          {nb.description || 'No description'}
+                        </CardDescription>
+                      </CardHeader>
+                    </Link>
+
+                    <CardContent className="pt-0 flex items-center justify-between border-t border-border/50 mt-2 pt-3">
+                      <Link
+                        to={`/notebooks/${nb._id}`}
+                        className="text-xs font-medium text-[#85A6B1] hover:text-[#414A50] dark:hover:text-[#8BD7D1]"
+                      >
+                        Open →
+                      </Link>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                          onClick={(e) => startEdit(e, nb)}
+                          disabled={isBusy}
+                          title="Edit notebook"
+                          aria-label="Edit notebook"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 text-muted-foreground hover:text-foreground"
+                          onClick={(e) => handleArchive(e, nb._id)}
+                          disabled={isBusy}
+                          title="Archive notebook"
+                          aria-label="Archive notebook"
+                        >
+                          <Archive className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                          onClick={(e) => handleDelete(e, nb._id)}
+                          disabled={isBusy}
+                          title="Move to Trash"
+                          aria-label="Move to Trash"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </CardContent>
+                  </>
+                )}
               </Card>
-            </Link>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <Card>
           <div className="divide-y">
-            {filteredNotebooks.map((nb) => (
-              <Link
-                key={nb._id}
-                to={`/notebooks/${nb._id}`}
-                className="flex items-center justify-between gap-4 p-4 hover:bg-secondary/50 transition-colors"
-              >
-                <div className="flex items-center gap-3 min-w-0">
-                  <span
-                    className="h-3 w-3 rounded-full shrink-0"
-                    style={{ backgroundColor: nb.color || '#8BD7D1' }}
-                  />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-sm truncate">{nb.title}</span>
-                      {nb.courseCode && <Badge variant="secondary">{nb.courseCode}</Badge>}
-                    </div>
-                    {nb.description && (
+            {notebooks.map((nb) => {
+              const isBusy = busyId === nb._id;
+              return (
+                <div
+                  key={nb._id}
+                  className="flex items-center justify-between gap-4 p-4 hover:bg-secondary/40 transition-colors"
+                >
+                  <Link to={`/notebooks/${nb._id}`} className="flex items-center gap-3 min-w-0 flex-1">
+                    <span
+                      className="h-3 w-3 rounded-full shrink-0"
+                      style={{ backgroundColor: nb.color || '#8BD7D1' }}
+                    />
+                    <div className="min-w-0">
+                      <p className="font-semibold text-sm truncate">{nb.title}</p>
                       <p className="truncate text-xs text-muted-foreground mt-0.5">
-                        {nb.description}
+                        {nb.description || 'No description'}
                       </p>
-                    )}
+                    </div>
+                  </Link>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8 text-muted-foreground"
+                      onClick={(e) => startEdit(e, nb)}
+                      disabled={isBusy}
+                      title="Edit"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8 text-muted-foreground"
+                      onClick={(e) => handleArchive(e, nb._id)}
+                      disabled={isBusy}
+                      title="Archive"
+                    >
+                      <Archive className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                      onClick={(e) => handleDelete(e, nb._id)}
+                      disabled={isBusy}
+                      title="Move to Trash"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
                   </div>
                 </div>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {new Date(nb.updatedAt).toLocaleDateString()}
-                </span>
-              </Link>
-            ))}
+              );
+            })}
           </div>
         </Card>
       )}

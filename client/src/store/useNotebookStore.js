@@ -24,4 +24,14 @@ export const useNotebookStore = create((set) => ({
     set((state) => ({
       notebooks: [notebook, ...state.notebooks.filter((n) => n._id !== notebook._id)],
     })),
+
+  updateNotebookInStore: (notebook) =>
+    set((state) => ({
+      notebooks: state.notebooks.map((n) => (n._id === notebook._id ? notebook : n)),
+    })),
+
+  removeNotebookFromStore: (id) =>
+    set((state) => ({
+      notebooks: state.notebooks.filter((n) => n._id !== id),
+    })),
 }));
