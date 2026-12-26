@@ -24,6 +24,7 @@ const sendMessageSchema = z.object({
   retryMessageId: z.string().trim().optional(),
   context: z
     .object({
+      mode: z.enum(['editor', 'assistant']).optional(),
       notebookTitle: z.string().max(200).optional(),
       pageTitle: z.string().max(200).optional(),
       pageContent: z.string().max(15000).optional(),

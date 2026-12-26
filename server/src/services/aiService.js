@@ -68,7 +68,15 @@ function mapGroqError(error) {
   return err;
 }
 
-function buildSystemPrompt({ notebookTitle, pageTitle, pageContent }) {
+function buildSystemPrompt({ mode, notebookTitle, pageTitle, pageContent }) {
+  if (mode === 'assistant' || (!notebookTitle && !pageTitle && !pageContent)) {
+    return (
+      'You are NoteFlow AI, a helpful, conversational study assistant built into NoteFlow. ' +
+      'Answer questions clearly in Markdown with headings, bullet points, tables, and syntax-highlighted fenced ```language code blocks where helpful. ' +
+      'You are operating in the standalone AI Study Assistant chat workspace—there is no active note page attached, so respond directly in chat and never claim to edit, replace, or update a note page.'
+    );
+  }
+
   let prompt =
     'You are NoteFlow AI, a context-aware study assistant and note editor built into NoteFlow. ' +
     'NoteFlow organizes student notes into Notebooks and multi-page Note Pages with rich formatting, tables, and syntax-highlighted code blocks.\n\n' +

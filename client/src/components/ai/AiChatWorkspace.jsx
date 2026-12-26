@@ -5,6 +5,8 @@ import rehypeHighlight from 'rehype-highlight';
 import rehypeSanitize from 'rehype-sanitize';
 import {
   AlertCircle,
+  ArrowUp,
+  Check,
   Copy,
   FilePlus2,
   History,
@@ -111,7 +113,7 @@ export function AiChatWorkspace({
   const [activeConvId, setActiveConvId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [showHistory, setShowHistory] = useState(!compact);
+  const [showHistory, setShowHistory] = useState(false);
 
   const [prompt, setPrompt] = useState('');
   const [validationError, setValidationError] = useState('');
@@ -195,11 +197,14 @@ export function AiChatWorkspace({
       setValidationError('');
       setStreamingText('');
       try {
-        const title = customTitle.trim() || 'New AI Chat';
+        const title =
+          typeof customTitle === 'string' && customTitle.trim()
+            ? customTitle.trim()
+            : 'New AI Chat';
         const conv = await aiService.createConversation({
           title,
-          noteId,
-          notebookId,
+          noteId: compact ? noteId : null,
+          notebookId: compact ? notebookId : null,
         });
         setConversations((prev) => [conv, ...prev]);
         setActiveConvId(conv._id);
@@ -220,9 +225,9 @@ export function AiChatWorkspace({
   useEffect(() => {
     if (newChatSignal !== prevNewChatSignalRef.current) {
       prevNewChatSignalRef.current = newChatSignal;
-      handleNewChat();
+      setShowNewChatPrompt(true);
     }
-  }, [newChatSignal, handleNewChat]);
+  }, [newChatSignal]);
 
   useEffect(() => {
     if (historyToggleSignal !== prevHistorySignalRef.current) {
@@ -280,8 +285,11 @@ export function AiChatWorkspace({
     setFailedState(null);
     setStreamingText('');
 
-    const resolvedContext =
+    const baseContext =
       typeof getContext === 'function' ? getContext() : context;
+    const resolvedContext = compact
+      ? { ...baseContext, mode: 'editor' }
+      : { mode: 'assistant' };
 
     try {
       await aiService.streamMessage(
@@ -314,9 +322,10 @@ export function AiChatWorkspace({
             const displayAssistant = evt.assistantMessage
               ? {
                   ...evt.assistantMessage,
-                  content: evt.revisedMarkdown
-                    ? `${evt.assistantMessage.content}\n\n${evt.revisedMarkdown}`
-                    : evt.assistantMessage.content,
+                  content:
+                    compact && evt.revisedMarkdown
+                      ? `${evt.assistantMessage.content}\n\n${evt.revisedMarkdown}`
+                      : evt.assistantMessage.content,
                 }
               : null;
 
@@ -342,7 +351,11 @@ export function AiChatWorkspace({
               });
             }
 
-            if (evt.revisedMarkdown && typeof onPageRevision === 'function') {
+            if (
+              compact &&
+              evt.revisedMarkdown &&
+              typeof onPageRevision === 'function'
+            ) {
               onPageRevision(evt.revisedMarkdown, { action: 'AI Edit' });
             }
           },
@@ -390,7 +403,7 @@ export function AiChatWorkspace({
   };
 
   const handleSend = async (e) => {
-    e.preventDefault();
+    e?.preventDefault?.();
     const text = prompt.trim();
     if (!text || isSending) return;
 
@@ -407,9 +420,9 @@ export function AiChatWorkspace({
     if (!targetConvId) {
       try {
         const conv = await aiService.createConversation({
-          title: 'New AI Chat',
-          noteId,
-          notebookId,
+          title: text.slice(0, 60),
+          noteId: compact ? noteId : null,
+          notebookId: compact ? notebookId : null,
         });
         setConversations((prev) => [conv, ...prev]);
         setActiveConvId(conv._id);
@@ -459,36 +472,87 @@ export function AiChatWorkspace({
       )
     : conversations;
 
+  const activeConv = conversations.find((c) => c._id === activeConvId) || null;
   const activeContext =
     typeof getContext === 'function' ? getContext() : context;
   const promptOverLimit = prompt.length > MAX_PROMPT_CHARS;
 
+  const renderNewChatForm = () => (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        handleNewChat(newChatTitle);
+      }}
+      className="rounded-xl border bg-card/90 p-2.5 space-y-2 animate-fade-in"
+    >
+      <p className="text-[11px] font-medium text-muted-foreground">
+        Name your new chat
+      </p>
+      <div className="flex items-center gap-1.5">
+        <Input
+          autoFocus
+          value={newChatTitle}
+          onChange={(e) => setNewChatTitle(e.target.value)}
+          placeholder="e.g. Control statements in C++..."
+          className="h-8 text-xs"
+        />
+        <Button
+          type="submit"
+          size="sm"
+          className="h-8 px-2.5 text-xs bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
+        >
+          Create
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            setShowNewChatPrompt(false);
+            setNewChatTitle('');
+          }}
+          className="h-8 px-2 text-xs"
+        >
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+
   return (
     <div className="flex h-full min-h-0 overflow-hidden">
-      {/* Left History Sidebar (Standalone mode) */}
+      {/* Left History Sidebar (Standalone AI Study Assistant) */}
       {!compact && (
-        <aside className="hidden md:flex w-64 shrink-0 flex-col border-r bg-card/50 p-3 space-y-3">
+        <aside className="hidden md:flex w-64 lg:w-72 shrink-0 flex-col border-r bg-card/40 p-4 space-y-3.5">
+          <h2 className="text-base font-bold tracking-tight px-0.5">Chats</h2>
+
           <Button
+            type="button"
             size="sm"
-            onClick={handleNewChat}
+            onClick={() => setShowNewChatPrompt((v) => !v)}
             disabled={isSending}
-            className="w-full bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
+            className="w-full h-10 rounded-xl bg-[#8BD7D1] text-[#142326] font-semibold hover:bg-[#7bc9c3] shadow-sm"
           >
-            <Plus className="h-4 w-4 text-[#8BD7D1]" />
-            Chat
+            <Plus className="h-4 w-4" />
+            New chat
           </Button>
 
+          {showNewChatPrompt && renderNewChatForm()}
+
           <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#85A6B1]" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#85A6B1]" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search chats..."
-              className="h-8 pl-8 text-xs"
+              className="h-9 rounded-xl pl-8 text-xs bg-background/60"
             />
           </div>
 
-          <div className="flex-1 overflow-y-auto space-y-1">
+          <div className="flex-1 overflow-y-auto space-y-1 pt-1">
+            <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Recent Chats
+            </p>
             {isLoadingList ? (
               <div className="flex justify-center py-6">
                 <Loader2 className="h-4 w-4 animate-spin text-[#8BD7D1]" />
@@ -503,9 +567,9 @@ export function AiChatWorkspace({
                   key={conv._id}
                   onClick={() => setActiveConvId(conv._id)}
                   className={cn(
-                    'group flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs transition-colors',
+                    'group flex cursor-pointer items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-xs transition-colors',
                     activeConvId === conv._id
-                      ? 'bg-[#CAEDDE]/50 text-[#414A50] dark:bg-[#414A50] dark:text-[#CAEDDE] font-medium'
+                      ? 'border border-[#8BD7D1]/30 bg-[#CAEDDE]/40 text-[#414A50] dark:bg-[#1e2d33] dark:text-[#CAEDDE] font-medium'
                       : 'text-muted-foreground hover:bg-secondary/70 hover:text-foreground'
                   )}
                 >
@@ -526,12 +590,36 @@ export function AiChatWorkspace({
               ))
             )}
           </div>
+
+          <div className="flex items-center gap-2 border-t pt-3 px-1 text-[11px] text-muted-foreground">
+            <Sparkles className="h-3.5 w-3.5 text-[#8BD7D1] shrink-0" />
+            <span className="truncate">Conversational study workspace</span>
+          </div>
         </aside>
       )}
 
       {/* Main Chat Column */}
       <div className="relative flex flex-1 flex-col min-w-0 min-h-0">
-        {/* Fixed + Chat & History Controls (non-scrolling, no separate header bar) */}
+        {/* Standalone Top Header */}
+        {!compact && (
+          <div className="flex items-center justify-between gap-3 border-b px-6 py-4 shrink-0 bg-background/60">
+            <div className="min-w-0 space-y-0.5">
+              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8BD7D1]">
+                <Sparkles className="h-3 w-3" />
+                AI Study Assistant
+              </p>
+              <h1 className="truncate text-lg sm:text-xl font-bold tracking-tight">
+                {activeConv?.title || 'New AI Chat'}
+              </h1>
+            </div>
+            <div className="hidden sm:inline-flex items-center gap-1.5 rounded-full border bg-card/60 px-3 py-1 text-[11px] text-muted-foreground shrink-0">
+              <Check className="h-3 w-3 text-[#8BD7D1]" />
+              Saved to MongoDB
+            </div>
+          </div>
+        )}
+
+        {/* Fixed + Chat & History Controls (Editor compact mode & Mobile) */}
         {!hideToolbarControls && (
           <div
             className={cn(
@@ -550,7 +638,7 @@ export function AiChatWorkspace({
                 className="inline-flex items-center gap-1 rounded-lg border bg-card/70 px-2.5 py-1 text-xs font-medium text-foreground hover:border-[#8BD7D1] transition-colors"
               >
                 <Plus className="h-3.5 w-3.5 text-[#8BD7D1]" />
-                Chat
+                {compact ? 'Chat' : 'New chat'}
               </button>
 
               <button
@@ -571,47 +659,7 @@ export function AiChatWorkspace({
               </button>
             </div>
 
-            {showNewChatPrompt && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleNewChat(newChatTitle);
-                }}
-                className="rounded-xl border bg-card/90 p-2.5 space-y-2 animate-fade-in"
-              >
-                <p className="text-[11px] font-medium text-muted-foreground">
-                  Name your new chat
-                </p>
-                <div className="flex items-center gap-1.5">
-                  <Input
-                    autoFocus
-                    value={newChatTitle}
-                    onChange={(e) => setNewChatTitle(e.target.value)}
-                    placeholder="e.g. Lecture 4 Summary..."
-                    className="h-8 text-xs"
-                  />
-                  <Button
-                    type="submit"
-                    size="sm"
-                    className="h-8 px-2.5 text-xs bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
-                  >
-                    Create
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => {
-                      setShowNewChatPrompt(false);
-                      setNewChatTitle('');
-                    }}
-                    className="h-8 px-2 text-xs"
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </form>
-            )}
+            {showNewChatPrompt && renderNewChatForm()}
 
             {showHistory && (
               <div className="rounded-xl border bg-card/85 p-2.5 space-y-2 max-h-52 overflow-y-auto animate-fade-in">
@@ -664,146 +712,234 @@ export function AiChatWorkspace({
         )}
 
         {/* Scrollable Messages Thread */}
-        <div className="flex-1 overflow-y-auto px-3.5 pt-2 pb-4 space-y-3 min-h-0">
-          {isLoadingMessages ? (
-            <div className="flex h-32 items-center justify-center">
-              <Loader2 className="h-5 w-5 animate-spin text-[#8BD7D1]" />
-            </div>
-          ) : messages.length === 0 && !isSending ? (
-            <div className="flex h-full flex-col items-center justify-center text-center px-4 py-8 space-y-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#CAEDDE]/50 dark:bg-[#414A50] text-[#414A50] dark:text-[#8BD7D1]">
-                <Sparkles className="h-5 w-5" />
-              </div>
-              <div className="space-y-1 max-w-xs">
-                <p className="text-xs font-semibold">Ask NoteFlow AI anything</p>
-                <p className="text-[11px] text-muted-foreground">
-                  {activeContext?.pageTitle
-                    ? `Context loaded for "${activeContext.pageTitle}". Ask questions or request edits directly on your page.`
-                    : 'Ask about your coursework, study strategies, or draft structured notes.'}
-                </p>
-              </div>
-            </div>
-          ) : (
-            messages.map((msg) => (
-              <div
-                key={msg._id}
-                className={cn(
-                  'flex flex-col gap-1',
-                  msg.role === 'user' ? 'items-end' : 'items-start'
-                )}
-              >
-                <div
-                  className={cn(
-                    'max-w-[92%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed',
-                    msg.role === 'user'
-                      ? 'bg-[#414A50] text-[#CAEDDE] rounded-br-sm whitespace-pre-wrap'
-                      : 'border bg-card text-card-foreground rounded-bl-sm shadow-sm w-full'
-                  )}
-                >
-                  {msg.role === 'assistant' ? (
-                    <MarkdownMessage content={msg.content} />
-                  ) : (
-                    msg.content
-                  )}
-                </div>
-                {msg.role === 'assistant' && (
-                  <div className="flex items-center gap-1 px-1">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        navigator.clipboard?.writeText(msg.content)
-                      }
-                      className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-secondary hover:text-foreground"
-                    >
-                      <Copy className="h-2.5 w-2.5" />
-                      Copy
-                    </button>
-                    {onInsertReply && (
-                      <button
-                        type="button"
-                        onClick={() => onInsertReply(msg.content)}
-                        className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-[#414A50] dark:text-[#8BD7D1] hover:bg-secondary"
-                      >
-                        <FilePlus2 className="h-2.5 w-2.5" />
-                        Insert into Note
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            ))
+        <div
+          className={cn(
+            'flex-1 overflow-y-auto min-h-0',
+            compact ? 'px-3.5 pt-2 pb-4' : 'px-4 sm:px-8 pt-6 pb-6'
           )}
-
-          {isSending &&
-            (streamingText ? (
-              <div className="flex flex-col items-start gap-1">
-                <div className="w-full max-w-[92%] rounded-2xl rounded-bl-sm border bg-card px-3.5 py-2.5 text-xs leading-relaxed text-card-foreground shadow-sm">
-                  <MarkdownMessage
-                    content={formatStreamingPreview(streamingText)}
-                  />
+        >
+          <div className={cn('space-y-5', !compact && 'mx-auto max-w-3xl')}>
+            {isLoadingMessages ? (
+              <div className="flex h-32 items-center justify-center">
+                <Loader2 className="h-5 w-5 animate-spin text-[#8BD7D1]" />
+              </div>
+            ) : messages.length === 0 && !isSending ? (
+              <div className="flex min-h-[260px] flex-col items-center justify-center text-center px-4 py-8 space-y-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#CAEDDE]/50 dark:bg-[#1e2d33] text-[#414A50] dark:text-[#8BD7D1] border border-[#8BD7D1]/25">
+                  <Sparkles className="h-5 w-5" />
+                </div>
+                <div className="space-y-1 max-w-sm">
+                  <p className="text-sm font-semibold">Ask NoteFlow AI anything</p>
+                  <p className="text-xs text-muted-foreground">
+                    {compact && activeContext?.pageTitle
+                      ? `Context loaded for "${activeContext.pageTitle}". Ask questions or request edits directly on your page.`
+                      : 'Ask about your coursework, coding concepts, study strategies, or brainstorm ideas.'}
+                  </p>
                 </div>
               </div>
             ) : (
-              <AiSkeletonLoader />
-            ))}
+              messages.map((msg) =>
+                !compact ? (
+                  <div
+                    key={msg._id}
+                    className={cn(
+                      'flex flex-col gap-1.5',
+                      msg.role === 'user' ? 'items-end' : 'items-start'
+                    )}
+                  >
+                    {msg.role === 'user' ? (
+                      <>
+                        <span className="text-[11px] text-muted-foreground px-1">
+                          You
+                        </span>
+                        <div className="max-w-[82%] rounded-2xl rounded-tr-sm border border-[#8BD7D1]/20 bg-[#223239] px-4 py-2.5 text-sm leading-relaxed text-[#e6f4f1] whitespace-pre-wrap">
+                          {msg.content}
+                        </div>
+                      </>
+                    ) : (
+                      <div className="flex items-start gap-3 w-full">
+                        <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#1e2d33] border border-[#8BD7D1]/25 text-[#8BD7D1] mt-0.5">
+                          <Sparkles className="h-3.5 w-3.5" />
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <span className="text-xs font-semibold text-foreground">
+                            NoteFlow AI
+                          </span>
+                          <div className="text-sm leading-relaxed text-foreground/95">
+                            <MarkdownMessage content={msg.content} />
+                          </div>
+                          <div className="flex items-center gap-2 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                navigator.clipboard?.writeText(msg.content)
+                              }
+                              className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-secondary hover:text-foreground"
+                            >
+                              <Copy className="h-3 w-3" />
+                              Copy
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div
+                    key={msg._id}
+                    className={cn(
+                      'flex flex-col gap-1',
+                      msg.role === 'user' ? 'items-end' : 'items-start'
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        'max-w-[92%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed',
+                        msg.role === 'user'
+                          ? 'bg-[#414A50] text-[#CAEDDE] rounded-br-sm whitespace-pre-wrap'
+                          : 'border bg-card text-card-foreground rounded-bl-sm shadow-sm w-full'
+                      )}
+                    >
+                      {msg.role === 'assistant' ? (
+                        <MarkdownMessage content={msg.content} />
+                      ) : (
+                        msg.content
+                      )}
+                    </div>
+                    {msg.role === 'assistant' && (
+                      <div className="flex items-center gap-1 px-1">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigator.clipboard?.writeText(msg.content)
+                          }
+                          className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-secondary hover:text-foreground"
+                        >
+                          <Copy className="h-2.5 w-2.5" />
+                          Copy
+                        </button>
+                        {onInsertReply && (
+                          <button
+                            type="button"
+                            onClick={() => onInsertReply(msg.content)}
+                            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-[#414A50] dark:text-[#8BD7D1] hover:bg-secondary"
+                          >
+                            <FilePlus2 className="h-2.5 w-2.5" />
+                            Insert into Note
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              )
+            )}
 
-          {failedState && (
-            <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 space-y-2 animate-fade-in">
-              <div className="flex items-start gap-2 text-xs text-destructive">
-                <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-                <span>{failedState.message}</span>
+            {isSending &&
+              (streamingText ? (
+                <div className="flex flex-col items-start gap-1">
+                  <div className="w-full max-w-[92%] rounded-2xl rounded-bl-sm border bg-card px-3.5 py-2.5 text-xs leading-relaxed text-card-foreground shadow-sm">
+                    <MarkdownMessage
+                      content={formatStreamingPreview(streamingText)}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <AiSkeletonLoader />
+              ))}
+
+            {failedState && (
+              <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 space-y-2 animate-fade-in">
+                <div className="flex items-start gap-2 text-xs text-destructive">
+                  <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                  <span>{failedState.message}</span>
+                </div>
+                {failedState.retryable && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleRetry}
+                    disabled={isSending}
+                    className="h-7 text-xs border-destructive/40"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    Retry
+                  </Button>
+                )}
               </div>
-              {failedState.retryable && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleRetry}
-                  disabled={isSending}
-                  className="h-7 text-xs border-destructive/40"
-                >
-                  <RefreshCw className="h-3 w-3" />
-                  Retry
-                </Button>
-              )}
-            </div>
-          )}
+            )}
 
-          <div ref={messagesEndRef} />
+            <div ref={messagesEndRef} />
+          </div>
         </div>
 
         {/* Floating Prompt Input & Character Counter */}
-        <div className="px-3 pb-3 pt-1 shrink-0">
+        <div
+          className={cn(
+            'shrink-0',
+            compact ? 'px-3 pb-3 pt-1' : 'px-4 sm:px-8 pb-5 pt-2'
+          )}
+        >
           <form
             onSubmit={handleSend}
-            className="rounded-2xl border bg-card/95 backdrop-blur-md p-2 shadow-lg space-y-1.5"
+            className={cn(
+              'rounded-2xl border bg-card/95 backdrop-blur-md shadow-lg space-y-1.5',
+              compact ? 'p-2' : 'mx-auto max-w-3xl px-4 py-3'
+            )}
           >
             {validationError && (
               <p className="px-1 text-[11px] font-medium text-destructive">
                 {validationError}
               </p>
             )}
-            <div className="flex items-center gap-2">
-              <Input
-                value={prompt}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setPrompt(val);
-                  if (val.length <= MAX_PROMPT_CHARS && validationError) {
-                    setValidationError('');
+            <div className="flex items-end gap-2">
+              {compact ? (
+                <Input
+                  value={prompt}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setPrompt(val);
+                    if (val.length <= MAX_PROMPT_CHARS && validationError) {
+                      setValidationError('');
+                    }
+                  }}
+                  placeholder={
+                    activeContext?.pageTitle
+                      ? `Ask or edit "${activeContext.pageTitle}"...`
+                      : 'Ask NoteFlow AI...'
                   }
-                }}
-                placeholder={
-                  activeContext?.pageTitle
-                    ? `Ask or edit "${activeContext.pageTitle}"...`
-                    : 'Ask NoteFlow AI...'
-                }
-                disabled={isSending}
-                className={cn(
-                  'h-9 border-0 bg-transparent shadow-none focus-visible:ring-0 text-xs',
-                  promptOverLimit && 'text-destructive'
-                )}
-              />
+                  disabled={isSending}
+                  className={cn(
+                    'h-9 border-0 bg-transparent shadow-none focus-visible:ring-0 text-xs',
+                    promptOverLimit && 'text-destructive'
+                  )}
+                />
+              ) : (
+                <textarea
+                  rows={1}
+                  value={prompt}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setPrompt(val);
+                    if (val.length <= MAX_PROMPT_CHARS && validationError) {
+                      setValidationError('');
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSend(e);
+                    }
+                  }}
+                  placeholder="Ask NoteFlow AI..."
+                  disabled={isSending}
+                  className={cn(
+                    'flex-1 resize-none border-0 bg-transparent py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none max-h-36',
+                    promptOverLimit && 'text-destructive'
+                  )}
+                />
+              )}
               <Button
                 type="submit"
                 size="icon"
@@ -813,12 +949,24 @@ export function AiChatWorkspace({
               >
                 {isSending ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
+                ) : compact ? (
                   <Send className="h-3.5 w-3.5" />
+                ) : (
+                  <ArrowUp className="h-4 w-4" />
                 )}
               </Button>
             </div>
-            <div className="flex items-center justify-end px-1 text-[10px]">
+            <div className="flex items-center justify-between px-1 text-[10px]">
+              {!compact ? (
+                <span className="text-muted-foreground">
+                  <kbd className="rounded border bg-secondary/70 px-1 py-0.5 font-mono text-[9px]">
+                    Shift + Enter
+                  </kbd>{' '}
+                  for a new line
+                </span>
+              ) : (
+                <span />
+              )}
               <span
                 className={cn(
                   'tabular-nums font-medium',
