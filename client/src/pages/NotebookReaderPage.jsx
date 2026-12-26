@@ -8,6 +8,8 @@ import {
   Maximize2,
   Minimize2,
   Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
   Pencil,
   Sun,
 } from 'lucide-react';
@@ -29,6 +31,7 @@ export function NotebookReaderPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isPageLoading, setIsPageLoading] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showPagesSidebar, setShowPagesSidebar] = useState(true);
   const [error, setError] = useState('');
 
   const editor = useEditor({
@@ -130,7 +133,20 @@ export function NotebookReaderPage() {
     >
       {/* Sub-header for Reading Mode */}
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-[#85A6B1]/30 bg-card/50 px-4 lg:px-6">
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          {!showPagesSidebar && (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              onClick={() => setShowPagesSidebar(true)}
+              className="hidden sm:inline-flex h-7 w-7 text-[#85A6B1] hover:text-[#414A50] dark:hover:text-[#CAEDDE]"
+              title="Expand pages sidebar"
+              aria-label="Expand pages sidebar"
+            >
+              <PanelLeftOpen className="h-4 w-4" />
+            </Button>
+          )}
           <Link
             to="/notes"
             className="inline-flex items-center gap-1 text-xs font-medium text-[#85A6B1] hover:text-[#414A50] dark:hover:text-[#CAEDDE]"
@@ -193,12 +209,24 @@ export function NotebookReaderPage() {
 
       {/* Main Content: Page Navigation + Read-Only Canvas */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        {/* Left Slide Navigation */}
-        <aside className="w-60 shrink-0 border-r bg-card/40 overflow-y-auto p-3 space-y-2 hidden sm:block">
-          <div className="flex items-center gap-2 px-1 pb-2 text-xs font-semibold uppercase tracking-wider text-[#85A6B1]">
-            <BookOpen className="h-3.5 w-3.5" />
-            <span>Pages ({pages.length})</span>
-          </div>
+        {/* Left Slide Navigation (Collapsible) */}
+        {showPagesSidebar && (
+          <aside className="w-60 shrink-0 border-r bg-card/40 overflow-y-auto p-3 space-y-2 hidden sm:block">
+            <div className="flex items-center justify-between px-1 pb-2">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#85A6B1]">
+                <BookOpen className="h-3.5 w-3.5" />
+                <span>Pages ({pages.length})</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPagesSidebar(false)}
+                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-[#85A6B1] hover:bg-secondary hover:text-foreground"
+                title="Collapse pages sidebar"
+                aria-label="Collapse pages sidebar"
+              >
+                <PanelLeftClose className="h-3.5 w-3.5" />
+              </button>
+            </div>
 
           {pages.map((pg, idx) => {
             const isSelected = pg._id === activePageId;
@@ -233,7 +261,8 @@ export function NotebookReaderPage() {
               </button>
             );
           })}
-        </aside>
+          </aside>
+        )}
 
         {/* Read-Only Document Area */}
         <main className="flex-1 overflow-y-auto px-6 py-8 md:px-14">
