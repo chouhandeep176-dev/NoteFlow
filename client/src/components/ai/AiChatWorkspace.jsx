@@ -115,6 +115,8 @@ export function AiChatWorkspace({
 
   const [prompt, setPrompt] = useState('');
   const [validationError, setValidationError] = useState('');
+  const [showNewChatPrompt, setShowNewChatPrompt] = useState(false);
+  const [newChatTitle, setNewChatTitle] = useState('');
   const [isLoadingList, setIsLoadingList] = useState(true);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -186,28 +188,34 @@ export function AiChatWorkspace({
     };
   }, [activeConvId]);
 
-  const handleNewChat = useCallback(async () => {
-    if (isSending) return;
-    setFailedState(null);
-    setValidationError('');
-    setStreamingText('');
-    try {
-      const conv = await aiService.createConversation({
-        title: 'New AI Chat',
-        noteId,
-        notebookId,
-      });
-      setConversations((prev) => [conv, ...prev]);
-      setActiveConvId(conv._id);
-      setMessages([]);
-      if (compact) setShowHistory(false);
-    } catch (err) {
-      setFailedState({
-        message: err.response?.data?.message || 'Unable to start a new chat.',
-        retryable: false,
-      });
-    }
-  }, [compact, isSending, noteId, notebookId]);
+  const handleNewChat = useCallback(
+    async (customTitle = '') => {
+      if (isSending) return;
+      setFailedState(null);
+      setValidationError('');
+      setStreamingText('');
+      try {
+        const title = customTitle.trim() || 'New AI Chat';
+        const conv = await aiService.createConversation({
+          title,
+          noteId,
+          notebookId,
+        });
+        setConversations((prev) => [conv, ...prev]);
+        setActiveConvId(conv._id);
+        setMessages([]);
+        setShowNewChatPrompt(false);
+        setNewChatTitle('');
+        if (compact) setShowHistory(false);
+      } catch (err) {
+        setFailedState({
+          message: err.response?.data?.message || 'Unable to start a new chat.',
+          retryable: false,
+        });
+      }
+    },
+    [compact, isSending, noteId, notebookId]
+  );
 
   useEffect(() => {
     if (newChatSignal !== prevNewChatSignalRef.current) {
@@ -522,99 +530,144 @@ export function AiChatWorkspace({
       )}
 
       {/* Main Chat Column */}
-      <div className="flex flex-1 flex-col min-w-0 min-h-0">
-        {/* Compact Controls Bar (shown only when not controlled by editor header) */}
-        {!hideToolbarControls && (
-          <div
-            className={cn(
-              'flex items-center justify-between gap-2 border-b px-3 py-1.5 bg-card/30 shrink-0',
-              !compact && 'md:hidden'
-            )}
-          >
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={handleNewChat}
-              disabled={isSending}
-              className="h-7 px-2.5 text-xs"
-            >
-              <Plus className="h-3.5 w-3.5 text-[#8BD7D1]" />
-              Chat
-            </Button>
-
-            <button
-              type="button"
-              onClick={() => setShowHistory((v) => !v)}
+      <div className="relative flex flex-1 flex-col min-w-0 min-h-0">
+        {/* Messages Thread (with inline + Chat & History controls, no separate header) */}
+        <div className="flex-1 overflow-y-auto px-3.5 pt-2.5 pb-4 space-y-3 min-h-0">
+          {!hideToolbarControls && (
+            <div
               className={cn(
-                'inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors shrink-0',
-                showHistory
-                  ? 'bg-[#CAEDDE]/60 text-[#414A50] dark:bg-[#414A50] dark:text-[#CAEDDE]'
-                  : 'text-muted-foreground hover:bg-secondary'
+                'flex items-center justify-between gap-2',
+                !compact && 'md:hidden'
               )}
             >
-              <History className="h-3.5 w-3.5" />
-              History ({conversations.length})
-            </button>
-          </div>
-        )}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowNewChatPrompt((v) => !v);
+                  setShowHistory(false);
+                }}
+                disabled={isSending}
+                className="inline-flex items-center gap-1 rounded-lg border bg-card/70 px-2.5 py-1 text-xs font-medium text-foreground hover:border-[#8BD7D1] transition-colors"
+              >
+                <Plus className="h-3.5 w-3.5 text-[#8BD7D1]" />
+                Chat
+              </button>
 
-        {/* Collapsible History Drawer */}
-        {showHistory && (
-          <div
-            className={cn(
-              'border-b bg-card/60 p-2.5 space-y-2 max-h-52 overflow-y-auto animate-fade-in shrink-0',
-              !compact && 'md:hidden'
-            )}
-          >
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-[#85A6B1]" />
-              <Input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search previous chats..."
-                className="h-7 pl-7 text-xs"
-              />
+              <button
+                type="button"
+                onClick={() => {
+                  setShowHistory((v) => !v);
+                  setShowNewChatPrompt(false);
+                }}
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium transition-colors shrink-0',
+                  showHistory
+                    ? 'bg-[#CAEDDE]/60 text-[#414A50] dark:bg-[#414A50] dark:text-[#CAEDDE]'
+                    : 'text-muted-foreground hover:bg-secondary'
+                )}
+              >
+                <History className="h-3.5 w-3.5" />
+                History ({conversations.length})
+              </button>
             </div>
+          )}
 
-            {filteredConversations.length === 0 ? (
-              <p className="py-2 text-center text-[11px] text-muted-foreground">
-                No matching chats.
+          {/* Inline New Chat Name Prompt */}
+          {showNewChatPrompt && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleNewChat(newChatTitle);
+              }}
+              className="rounded-xl border bg-card/90 p-2.5 space-y-2 animate-fade-in"
+            >
+              <p className="text-[11px] font-medium text-muted-foreground">
+                Name your new chat
               </p>
-            ) : (
-              <div className="space-y-1">
-                {filteredConversations.map((conv) => (
-                  <div
-                    key={conv._id}
-                    onClick={() => {
-                      setActiveConvId(conv._id);
-                      setShowHistory(false);
-                    }}
-                    className={cn(
-                      'flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs',
-                      activeConvId === conv._id
-                        ? 'bg-[#CAEDDE]/50 text-[#414A50] dark:bg-[#414A50] dark:text-[#CAEDDE] font-medium'
-                        : 'hover:bg-secondary text-muted-foreground'
-                    )}
-                  >
-                    <span className="truncate">{conv.title}</span>
-                    <button
-                      type="button"
-                      onClick={(e) => handleDeleteConversation(e, conv._id)}
-                      className="text-muted-foreground hover:text-destructive"
-                      aria-label="Delete chat"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  </div>
-                ))}
+              <div className="flex items-center gap-1.5">
+                <Input
+                  autoFocus
+                  value={newChatTitle}
+                  onChange={(e) => setNewChatTitle(e.target.value)}
+                  placeholder="e.g. Lecture 4 Summary..."
+                  className="h-8 text-xs"
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="h-8 px-2.5 text-xs bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
+                >
+                  Create
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setShowNewChatPrompt(false);
+                    setNewChatTitle('');
+                  }}
+                  className="h-8 px-2 text-xs"
+                >
+                  Cancel
+                </Button>
               </div>
-            )}
-          </div>
-        )}
+            </form>
+          )}
 
-        {/* Messages Thread */}
-        <div className="flex-1 overflow-y-auto p-3.5 space-y-3 min-h-0">
+          {/* Inline Collapsible History List */}
+          {showHistory && (
+            <div
+              className={cn(
+                'rounded-xl border bg-card/80 p-2.5 space-y-2 max-h-52 overflow-y-auto animate-fade-in',
+                !compact && 'md:hidden'
+              )}
+            >
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-[#85A6B1]" />
+                <Input
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search previous chats..."
+                  className="h-7 pl-7 text-xs"
+                />
+              </div>
+
+              {filteredConversations.length === 0 ? (
+                <p className="py-2 text-center text-[11px] text-muted-foreground">
+                  No matching chats.
+                </p>
+              ) : (
+                <div className="space-y-1">
+                  {filteredConversations.map((conv) => (
+                    <div
+                      key={conv._id}
+                      onClick={() => {
+                        setActiveConvId(conv._id);
+                        setShowHistory(false);
+                      }}
+                      className={cn(
+                        'flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs',
+                        activeConvId === conv._id
+                          ? 'bg-[#CAEDDE]/50 text-[#414A50] dark:bg-[#414A50] dark:text-[#CAEDDE] font-medium'
+                          : 'hover:bg-secondary text-muted-foreground'
+                      )}
+                    >
+                      <span className="truncate">{conv.title}</span>
+                      <button
+                        type="button"
+                        onClick={(e) => handleDeleteConversation(e, conv._id)}
+                        className="text-muted-foreground hover:text-destructive"
+                        aria-label="Delete chat"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           {isLoadingMessages ? (
             <div className="flex h-32 items-center justify-center">
               <Loader2 className="h-5 w-5 animate-spin text-[#8BD7D1]" />
@@ -722,72 +775,68 @@ export function AiChatWorkspace({
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Prompt Input & Character Counter */}
-        <form
-          onSubmit={handleSend}
-          className="border-t p-3 space-y-1.5 bg-background/60 shrink-0"
-        >
-          {validationError && (
-            <p className="text-[11px] font-medium text-destructive">
-              {validationError}
-            </p>
-          )}
-          <div className="flex gap-2">
-            <Input
-              value={prompt}
-              onChange={(e) => {
-                const val = e.target.value;
-                setPrompt(val);
-                if (val.length <= MAX_PROMPT_CHARS && validationError) {
-                  setValidationError('');
+        {/* Floating Prompt Input & Character Counter */}
+        <div className="px-3 pb-3 pt-1 shrink-0">
+          <form
+            onSubmit={handleSend}
+            className="rounded-2xl border bg-card/95 backdrop-blur-md p-2 shadow-lg space-y-1.5"
+          >
+            {validationError && (
+              <p className="px-1 text-[11px] font-medium text-destructive">
+                {validationError}
+              </p>
+            )}
+            <div className="flex items-center gap-2">
+              <Input
+                value={prompt}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setPrompt(val);
+                  if (val.length <= MAX_PROMPT_CHARS && validationError) {
+                    setValidationError('');
+                  }
+                }}
+                placeholder={
+                  activeContext?.pageTitle
+                    ? `Ask or edit "${activeContext.pageTitle}"...`
+                    : 'Ask NoteFlow AI...'
                 }
-              }}
-              placeholder={
-                activeContext?.pageTitle
-                  ? `Ask or edit "${activeContext.pageTitle}"...`
-                  : 'Ask NoteFlow AI...'
-              }
-              disabled={isSending}
-              className={cn(
-                'h-9 text-xs',
-                promptOverLimit &&
-                  'border-destructive focus-visible:ring-destructive'
-              )}
-            />
-            <Button
-              type="submit"
-              size="icon"
-              disabled={isSending || !prompt.trim() || promptOverLimit}
-              className="h-9 w-9 shrink-0 bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
-              aria-label="Send message"
-            >
-              {isSending ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Send className="h-3.5 w-3.5" />
-              )}
-            </Button>
-          </div>
-          <div className="flex items-center justify-between text-[10px]">
-            <span className="text-muted-foreground">
-              {promptOverLimit
-                ? `Exceeds ${MAX_PROMPT_CHARS.toLocaleString()} char limit`
-                : 'Shift+Enter or Send to submit'}
-            </span>
-            <span
-              className={cn(
-                'tabular-nums font-medium',
-                promptOverLimit
-                  ? 'text-destructive'
-                  : prompt.length > MAX_PROMPT_CHARS * 0.9
-                    ? 'text-amber-500'
-                    : 'text-muted-foreground'
-              )}
-            >
-              {prompt.length.toLocaleString()} / {MAX_PROMPT_CHARS.toLocaleString()}
-            </span>
-          </div>
-        </form>
+                disabled={isSending}
+                className={cn(
+                  'h-9 border-0 bg-transparent shadow-none focus-visible:ring-0 text-xs',
+                  promptOverLimit && 'text-destructive'
+                )}
+              />
+              <Button
+                type="submit"
+                size="icon"
+                disabled={isSending || !prompt.trim() || promptOverLimit}
+                className="h-8 w-8 shrink-0 rounded-xl bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
+                aria-label="Send message"
+              >
+                {isSending ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Send className="h-3.5 w-3.5" />
+                )}
+              </Button>
+            </div>
+            <div className="flex items-center justify-end px-1 text-[10px]">
+              <span
+                className={cn(
+                  'tabular-nums font-medium',
+                  promptOverLimit
+                    ? 'text-destructive'
+                    : prompt.length > MAX_PROMPT_CHARS * 0.9
+                      ? 'text-amber-500'
+                      : 'text-muted-foreground'
+                )}
+              >
+                {prompt.length.toLocaleString()} / {MAX_PROMPT_CHARS.toLocaleString()}
+              </span>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   );

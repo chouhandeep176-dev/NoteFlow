@@ -1045,7 +1045,6 @@ export function NoteEditorPage() {
               noteId={noteData?._id || null}
               notebookId={notebookData?._id || null}
               getContext={getActivePageContext}
-              onInsertReply={handleInsertChatReply}
               onPageRevision={handleReceivePageRevision}
             />
           </div>
