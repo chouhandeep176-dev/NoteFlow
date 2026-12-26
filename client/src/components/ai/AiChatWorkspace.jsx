@@ -612,15 +612,16 @@ export function AiChatWorkspace({
 
       {/* Main Chat Column */}
       <div className="relative flex flex-1 flex-col min-w-0 min-h-0">
-        {/* Standalone Top Header */}
+        {/* Fixed Compact Chat Title (no separate bordered header bar) */}
         {!compact && (
-          <div className="flex items-center justify-between gap-3 border-b px-6 py-4 shrink-0 bg-background/60">
-            <div className="min-w-0 space-y-0.5">
-              <p className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-[#8BD7D1]">
-                <Sparkles className="h-3 w-3" />
-                AI Study Assistant
-              </p>
-              <h1 className="truncate text-lg sm:text-xl font-bold tracking-tight">
+          <div className="shrink-0 px-4 sm:px-8 pt-3 pb-1">
+            <div className="mx-auto max-w-5xl flex items-center gap-2 min-w-0">
+              <Sparkles className="h-3.5 w-3.5 text-[#8BD7D1] shrink-0" />
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8BD7D1] shrink-0">
+                AI Assistant
+              </span>
+              <span className="text-muted-foreground/50 text-xs">·</span>
+              <h1 className="truncate text-sm font-semibold text-foreground">
                 {activeConv?.title || 'New AI Chat'}
               </h1>
             </div>
