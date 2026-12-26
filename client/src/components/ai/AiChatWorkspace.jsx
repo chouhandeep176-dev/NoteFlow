@@ -119,6 +119,8 @@ export function AiChatWorkspace({
   const [validationError, setValidationError] = useState('');
   const [showNewChatPrompt, setShowNewChatPrompt] = useState(false);
   const [newChatTitle, setNewChatTitle] = useState('');
+  const [pendingDeleteConv, setPendingDeleteConv] = useState(null);
+  const [isDeletingConv, setIsDeletingConv] = useState(false);
   const [isLoadingList, setIsLoadingList] = useState(true);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -259,8 +261,15 @@ export function AiChatWorkspace({
     }
   }, [externalAssistantMessage]);
 
-  const handleDeleteConversation = async (e, id) => {
+  const requestDeleteConversation = (e, conv) => {
     e.stopPropagation();
+    setPendingDeleteConv(conv);
+  };
+
+  const confirmDeleteConversation = async () => {
+    if (!pendingDeleteConv || isDeletingConv) return;
+    setIsDeletingConv(true);
+    const id = pendingDeleteConv._id;
     try {
       await aiService.deleteConversation(id);
       setConversations((prev) => {
@@ -270,8 +279,11 @@ export function AiChatWorkspace({
         }
         return next;
       });
+      setPendingDeleteConv(null);
     } catch {
       // ignore
+    } finally {
+      setIsDeletingConv(false);
     }
   };
 
@@ -523,7 +535,7 @@ export function AiChatWorkspace({
     <div className="flex h-full min-h-0 overflow-hidden">
       {/* Left History Sidebar (Standalone AI Study Assistant) */}
       {!compact && (
-        <aside className="hidden md:flex w-64 lg:w-72 shrink-0 flex-col border-r bg-card/40 p-4 space-y-3.5">
+        <aside className="hidden md:flex w-64 shrink-0 flex-col border-r bg-card/40 p-4 space-y-3.5">
           <h2 className="text-base font-bold tracking-tight px-0.5">Chats</h2>
 
           <Button
@@ -579,7 +591,7 @@ export function AiChatWorkspace({
                   </span>
                   <button
                     type="button"
-                    onClick={(e) => handleDeleteConversation(e, conv._id)}
+                    onClick={(e) => requestDeleteConversation(e, conv)}
                     className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive p-0.5"
                     title="Delete chat"
                     aria-label="Delete chat"
@@ -611,10 +623,6 @@ export function AiChatWorkspace({
               <h1 className="truncate text-lg sm:text-xl font-bold tracking-tight">
                 {activeConv?.title || 'New AI Chat'}
               </h1>
-            </div>
-            <div className="hidden sm:inline-flex items-center gap-1.5 rounded-full border bg-card/60 px-3 py-1 text-[11px] text-muted-foreground shrink-0">
-              <Check className="h-3 w-3 text-[#8BD7D1]" />
-              Saved to MongoDB
             </div>
           </div>
         )}
@@ -696,7 +704,7 @@ export function AiChatWorkspace({
                         <span className="truncate">{conv.title}</span>
                         <button
                           type="button"
-                          onClick={(e) => handleDeleteConversation(e, conv._id)}
+                          onClick={(e) => requestDeleteConversation(e, conv)}
                           className="text-muted-foreground hover:text-destructive"
                           aria-label="Delete chat"
                         >
@@ -718,7 +726,7 @@ export function AiChatWorkspace({
             compact ? 'px-3.5 pt-2 pb-4' : 'px-4 sm:px-8 pt-6 pb-6'
           )}
         >
-          <div className={cn('space-y-5', !compact && 'mx-auto max-w-3xl')}>
+          <div className={cn('space-y-5', !compact && 'mx-auto max-w-5xl')}>
             {isLoadingMessages ? (
               <div className="flex h-32 items-center justify-center">
                 <Loader2 className="h-5 w-5 animate-spin text-[#8BD7D1]" />
@@ -885,7 +893,7 @@ export function AiChatWorkspace({
             onSubmit={handleSend}
             className={cn(
               'rounded-2xl border bg-card/95 backdrop-blur-md shadow-lg space-y-1.5',
-              compact ? 'p-2' : 'mx-auto max-w-3xl px-4 py-3'
+              compact ? 'p-2' : 'mx-auto max-w-5xl px-4 py-3'
             )}
           >
             {validationError && (
@@ -983,6 +991,51 @@ export function AiChatWorkspace({
           </form>
         </div>
       </div>
+
+      {/* Delete Chat Confirmation Dialog */}
+      {pendingDeleteConv && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 animate-fade-in"
+          onClick={() => !isDeletingConv && setPendingDeleteConv(null)}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border bg-card p-5 shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="space-y-1.5">
+              <h3 className="text-sm font-bold text-foreground">Delete chat?</h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Are you sure you want to permanently delete{' '}
+                <span className="font-semibold text-foreground">
+                  &ldquo;{pendingDeleteConv.title}&rdquo;
+                </span>
+                ? All messages in this conversation will be removed.
+              </p>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={isDeletingConv}
+                onClick={() => setPendingDeleteConv(null)}
+                className="h-8 text-xs"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={isDeletingConv}
+                onClick={confirmDeleteConversation}
+                className="h-8 text-xs bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {isDeletingConv ? 'Deleting...' : 'Confirm Delete'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
