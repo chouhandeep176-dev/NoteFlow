@@ -898,27 +898,10 @@ export function NoteEditorPage() {
             </div>
           )}
 
-          {/* TipTap Document Canvas with Editor Skeleton Overlay */}
-          <div
-            className="relative flex-1 overflow-y-auto px-6 py-8 pb-28 md:px-12 cursor-text"
-            onClick={(e) => {
-              if (!editor || isAiBusy || e.target !== e.currentTarget) return;
-              const lastNode = editor.state.doc.lastChild;
-              if (lastNode?.type.name === 'codeBlock') {
-                const endPos = editor.state.doc.content.size;
-                editor
-                  .chain()
-                  .focus()
-                  .insertContentAt(endPos, { type: 'paragraph' })
-                  .setTextSelection(endPos + 1)
-                  .run();
-              } else {
-                editor.commands.focus('end');
-              }
-            }}
-          >
+          {/* TipTap Document Canvas with Fixed Viewport Skeleton Overlay */}
+          <div className="relative flex-1 min-h-0 flex flex-col">
             {isAiBusy && (
-              <div className="absolute inset-0 z-20 overflow-hidden bg-background/85 backdrop-blur-[2px] px-6 py-10 md:px-12 animate-fade-in">
+              <div className="absolute inset-0 z-20 overflow-hidden bg-background/90 backdrop-blur-[2px] px-6 py-10 md:px-12 animate-fade-in">
                 <div className="mx-auto max-w-3xl space-y-5 animate-pulse">
                   <div className="h-3.5 w-3/4 rounded-full bg-muted" />
                   <div className="h-3.5 w-2/5 rounded-full bg-muted" />
@@ -947,21 +930,43 @@ export function NoteEditorPage() {
 
             <div
               className={cn(
-                'mx-auto max-w-3xl space-y-4 transition-opacity duration-200',
-                isAiBusy && 'opacity-35 pointer-events-none select-none'
+                'flex-1 px-6 py-8 pb-28 md:px-12 cursor-text',
+                isAiBusy ? 'overflow-hidden' : 'overflow-y-auto'
               )}
+              onClick={(e) => {
+                if (!editor || isAiBusy || e.target !== e.currentTarget) return;
+                const lastNode = editor.state.doc.lastChild;
+                if (lastNode?.type.name === 'codeBlock') {
+                  const endPos = editor.state.doc.content.size;
+                  editor
+                    .chain()
+                    .focus()
+                    .insertContentAt(endPos, { type: 'paragraph' })
+                    .setTextSelection(endPos + 1)
+                    .run();
+                } else {
+                  editor.commands.focus('end');
+                }
+              }}
             >
-              <Input
-                value={currentTitle}
-                disabled={isAiBusy}
-                onChange={(e) => {
-                  setCurrentTitle(e.target.value);
-                  setSaveStatus('Unsaved');
-                }}
-                placeholder="Page title..."
-                className="border-none bg-transparent px-0 text-2xl font-bold tracking-tight shadow-none focus-visible:ring-0"
-              />
-              <EditorContent editor={editor} />
+              <div
+                className={cn(
+                  'mx-auto max-w-3xl space-y-4 transition-opacity duration-200',
+                  isAiBusy && 'opacity-30 pointer-events-none select-none'
+                )}
+              >
+                <Input
+                  value={currentTitle}
+                  disabled={isAiBusy}
+                  onChange={(e) => {
+                    setCurrentTitle(e.target.value);
+                    setSaveStatus('Unsaved');
+                  }}
+                  placeholder="Page title..."
+                  className="border-none bg-transparent px-0 text-2xl font-bold tracking-tight shadow-none focus-visible:ring-0"
+                />
+                <EditorContent editor={editor} />
+              </div>
             </div>
           </div>
         </section>
@@ -984,7 +989,7 @@ export function NoteEditorPage() {
             showRightPanel ? 'lg:flex' : 'lg:hidden'
           )}
         >
-          {/* AI Header with Chat, Quick Actions & History */}
+          {/* AI Header with Chat & Quick Actions Tabs */}
           <div className="flex h-12 shrink-0 items-center justify-between gap-1 border-b px-2.5">
             <div className="flex items-center gap-1 min-w-0">
               <Sparkles className="h-4 w-4 text-[#8BD7D1] shrink-0" />
@@ -993,31 +998,23 @@ export function NoteEditorPage() {
             <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
-                onClick={() => {
-                  if (aiTab === 'chat') {
-                    setNewChatSignal((s) => s + 1);
-                  } else {
-                    setAiTab('chat');
-                  }
-                }}
+                onClick={() => setAiTab('chat')}
                 className={cn(
-                  'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
+                  'inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors',
                   aiTab === 'chat'
                     ? 'bg-[#414A50] text-[#CAEDDE]'
                     : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
                 )}
-                title="Chat (click again for new conversation)"
+                title="Chat"
               >
-                <Plus className="h-3 w-3 text-[#8BD7D1]" />
+                <MessageSquare className="h-3 w-3 text-[#8BD7D1]" />
                 Chat
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  setAiTab((prev) => (prev === 'quick' ? 'chat' : 'quick'))
-                }
+                onClick={() => setAiTab('quick')}
                 className={cn(
-                  'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
+                  'inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors',
                   aiTab === 'quick'
                     ? 'bg-[#414A50] text-[#CAEDDE]'
                     : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
@@ -1026,18 +1023,6 @@ export function NoteEditorPage() {
               >
                 <Wand2 className="h-3 w-3 text-[#8BD7D1]" />
                 Quick Actions
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setAiTab('chat');
-                  setHistoryToggleSignal((s) => s + 1);
-                }}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
-                title="Chat History"
-              >
-                <History className="h-3 w-3 text-[#85A6B1]" />
-                <span className="tabular-nums">{chatHistoryCount}</span>
               </button>
               <button
                 type="button"
@@ -1055,10 +1040,6 @@ export function NoteEditorPage() {
           <div className={cn('flex-1 min-h-0', aiTab !== 'chat' && 'hidden')}>
             <AiChatWorkspace
               compact
-              hideToolbarControls
-              newChatSignal={newChatSignal}
-              historyToggleSignal={historyToggleSignal}
-              onConversationsCountChange={setChatHistoryCount}
               onLoadingChange={setIsChatAiLoading}
               externalAssistantMessage={externalAssistantMessage}
               noteId={noteData?._id || null}
