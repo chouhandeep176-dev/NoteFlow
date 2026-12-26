@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useEditor, EditorContent } from '@tiptap/react';
 import {
+  AlertCircle,
   Bold,
   BookOpen,
   Check,
@@ -12,6 +13,7 @@ import {
   List,
   ListOrdered,
   Loader2,
+  MessageSquare,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
@@ -19,40 +21,32 @@ import {
   Plus,
   Quote,
   Redo2,
+  RefreshCw,
   Save,
-  Send,
   Sparkles,
   Strikethrough,
   Undo2,
+  Wand2,
   X,
 } from 'lucide-react';
 import { getTipTapExtensions } from '@/lib/tiptap';
 import { notebookService } from '@/services/notebookService';
+import { aiService } from '@/services/aiService';
 import { useAppStore } from '@/store/useAppStore';
+import { AiChatWorkspace } from '@/components/ai/AiChatWorkspace';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 const AI_QUICK_ACTIONS = [
-  'Improve Writing',
-  'Summarize',
-  'Expand Content',
+  'Enlarge Content',
   'Make Professional',
-  'Simplify Explanation',
   'Fix Grammar',
-  'Translate',
+  'Summarize',
+  'Simplify',
+  'Expand Content',
   'Convert to Bullet Points',
 ];
-
-const MOCK_AI_RESPONSES = {
-  Summarize:
-    '<h3>Summary</h3><ul><li>Key points condensed into clear, exam-ready bullets.</li></ul>',
-  'Convert to Bullet Points':
-    '<ul><li>Key concept 1</li><li>Key concept 2</li><li>Key concept 3</li></ul>',
-  'Simplify Explanation':
-    '<p>Simplified explanation tailored for quick study review.</p>',
-};
 
 function ToolbarButton({ active, onClick, icon: Icon, label }) {
   return (
@@ -95,9 +89,16 @@ export function NoteEditorPage() {
   const [showRightPanel, setShowRightPanel] = useState(true);
   const [mobileTab, setMobileTab] = useState('editor');
 
-  const [aiPrompt, setAiPrompt] = useState('');
-  const [aiPreview, setAiPreview] = useState(null);
-  const [aiMessages, setAiMessages] = useState([]);
+  // Resizable panel widths
+  const [leftWidth, setLeftWidth] = useState(252);
+  const [rightWidth, setRightWidth] = useState(340);
+  const dragStateRef = useRef(null);
+
+  // AI Panel Tabs & Quick Actions State
+  const [aiTab, setAiTab] = useState('chat'); // 'chat' | 'quick'
+  const [aiPreview, setAiPreview] = useState(null); // { action, html, selectionRange }
+  const [isRunningAction, setIsRunningAction] = useState(false);
+  const [quickActionError, setQuickActionError] = useState(null); // { action, message, retryable }
 
   const editor = useEditor({
     extensions: getTipTapExtensions('Start typing your lecture notes...'),
@@ -108,6 +109,48 @@ export function NoteEditorPage() {
   useEffect(() => {
     setSidebarCollapsed(true);
   }, [setSidebarCollapsed]);
+
+  // Handle draggable panel resizing
+  useEffect(() => {
+    const handleMouseMove = (e) => {
+      const drag = dragStateRef.current;
+      if (!drag) return;
+      const delta = e.clientX - drag.startX;
+      if (drag.side === 'left') {
+        const next = Math.min(400, Math.max(190, drag.startWidth + delta));
+        setLeftWidth(next);
+      } else if (drag.side === 'right') {
+        const next = Math.min(520, Math.max(280, drag.startWidth - delta));
+        setRightWidth(next);
+      }
+    };
+
+    const handleMouseUp = () => {
+      if (dragStateRef.current) {
+        dragStateRef.current = null;
+        document.body.style.cursor = '';
+        document.body.style.userSelect = '';
+      }
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+  }, []);
+
+  const startResize = (side, e) => {
+    e.preventDefault();
+    dragStateRef.current = {
+      side,
+      startX: e.clientX,
+      startWidth: side === 'left' ? leftWidth : rightWidth,
+    };
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+  };
 
   useEffect(() => {
     let active = true;
@@ -120,6 +163,8 @@ export function NoteEditorPage() {
 
       setIsLoading(true);
       setError('');
+      setAiPreview(null);
+      setQuickActionError(null);
       try {
         const res = await notebookService.getPageById(pageId);
         if (!active) return;
@@ -133,13 +178,6 @@ export function NoteEditorPage() {
         if (editor && res.page.content) {
           editor.commands.setContent(res.page.content);
         }
-        setAiMessages([
-          {
-            id: `init-${res.page._id}`,
-            role: 'assistant',
-            text: `Ready to assist with "${res.page.pageTitle}". Choose a quick action or type a custom prompt below.`,
-          },
-        ]);
       } catch (err) {
         if (!active) return;
         setError(err.response?.data?.message || 'Unable to load note page.');
@@ -202,38 +240,83 @@ export function NoteEditorPage() {
     }
   };
 
-  const triggerMockAi = (actionLabel) => {
-    const html =
-      MOCK_AI_RESPONSES[actionLabel] ||
-      `<p><strong>[${actionLabel} Preview]</strong> Enhanced academic phrasing and clearer structure for <em>${currentTitle}</em>.</p>`;
+  const runQuickAction = async (actionLabel) => {
+    if (!editor || isRunningAction) return;
 
-    setAiMessages((prev) => [
-      ...prev,
-      { id: `u-${Date.now()}`, role: 'user', text: actionLabel },
-      {
-        id: `a-${Date.now() + 1}`,
-        role: 'assistant',
-        text: `Generated "${actionLabel}" preview. Review and apply the changes below.`,
-      },
-    ]);
-    setAiPreview({ action: actionLabel, html });
-  };
+    const { from, to, empty } = editor.state.selection;
+    const selectedText = empty ? '' : editor.state.doc.textBetween(from, to, '\n');
+    const targetContent = selectedText.trim() || editor.getText().trim();
 
-  const handleCustomPrompt = (e) => {
-    e.preventDefault();
-    if (!aiPrompt.trim()) return;
-    triggerMockAi(aiPrompt.trim());
-    setAiPrompt('');
+    if (!targetContent) {
+      setQuickActionError({
+        action: actionLabel,
+        message: 'Add some text to the page or highlight a section first.',
+        retryable: false,
+      });
+      return;
+    }
+
+    setIsRunningAction(true);
+    setQuickActionError(null);
+    setAiPreview(null);
+
+    try {
+      const res = await aiService.runQuickAction({
+        action: actionLabel,
+        content: targetContent,
+        pageTitle: currentTitle,
+        notebookTitle: notebookData?.title || '',
+      });
+      setAiPreview({
+        action: actionLabel,
+        html: res.html,
+        selectionRange: empty ? null : { from, to },
+      });
+    } catch (err) {
+      const data = err.response?.data;
+      setQuickActionError({
+        action: actionLabel,
+        message:
+          data?.message ||
+          (!err.response
+            ? 'Network error reaching AI server.'
+            : 'Quick action failed. Please try again.'),
+        retryable: data?.retryable !== false,
+      });
+    } finally {
+      setIsRunningAction(false);
+    }
   };
 
   const applyPreview = (mode) => {
     if (!editor || !aiPreview) return;
     if (mode === 'replace') {
-      editor.commands.setContent(aiPreview.html);
+      if (aiPreview.selectionRange) {
+        editor
+          .chain()
+          .focus()
+          .insertContentAt(aiPreview.selectionRange, aiPreview.html)
+          .run();
+      } else {
+        editor.commands.setContent(aiPreview.html);
+      }
     } else {
-      editor.commands.insertContent(aiPreview.html);
+      const endPos = editor.state.doc.content.size;
+      editor.chain().focus().insertContentAt(endPos, aiPreview.html).run();
     }
+    setSaveStatus('Unsaved');
     setAiPreview(null);
+  };
+
+  const handleInsertChatReply = (replyText) => {
+    if (!editor || !replyText) return;
+    const endPos = editor.state.doc.content.size;
+    editor
+      .chain()
+      .focus()
+      .insertContentAt(endPos, `<p>${replyText.replace(/\n/g, '<br/>')}</p>`)
+      .run();
+    setSaveStatus('Unsaved');
   };
 
   const applyInlineMark = (commandName) => {
@@ -339,14 +422,15 @@ export function NoteEditorPage() {
         </span>
       </div>
 
-      {/* Three-Panel Workspace */}
+      {/* Three-Panel Resizable Workspace */}
       <div className="flex flex-1 min-h-0 overflow-hidden">
         {/* LEFT PANEL: Slide-style Page Navigation */}
         <aside
+          style={{ width: mobileTab === 'pages' ? '100%' : `${leftWidth}px` }}
           className={cn(
-            'border-r bg-card/40 flex-col shrink-0 transition-all duration-200',
-            mobileTab === 'pages' ? 'flex w-full lg:w-64' : 'hidden',
-            showLeftPanel ? 'lg:flex lg:w-64' : 'lg:hidden'
+            'border-r bg-card/40 flex-col shrink-0',
+            mobileTab === 'pages' ? 'flex lg:w-auto' : 'hidden',
+            showLeftPanel ? 'lg:flex' : 'lg:hidden'
           )}
         >
           <div className="flex h-12 items-center justify-between border-b px-3.5 shrink-0">
@@ -427,6 +511,15 @@ export function NoteEditorPage() {
             })}
           </div>
         </aside>
+
+        {/* Left Draggable Resize Handle */}
+        {showLeftPanel && (
+          <div
+            onMouseDown={(e) => startResize('left', e)}
+            title="Drag to resize pages sidebar"
+            className="hidden lg:block w-1 shrink-0 cursor-col-resize bg-transparent hover:bg-[#8BD7D1]/60 active:bg-[#8BD7D1] transition-colors"
+          />
+        )}
 
         {/* CENTER PANEL: Rich-Text Note Editor */}
         <section
@@ -585,21 +678,29 @@ export function NoteEditorPage() {
           </div>
         </section>
 
-        {/* RIGHT PANEL: Context-Aware AI Assistant */}
+        {/* Right Draggable Resize Handle */}
+        {showRightPanel && (
+          <div
+            onMouseDown={(e) => startResize('right', e)}
+            title="Drag to resize AI Assistant panel"
+            className="hidden lg:block w-1 shrink-0 cursor-col-resize bg-transparent hover:bg-[#8BD7D1]/60 active:bg-[#8BD7D1] transition-colors"
+          />
+        )}
+
+        {/* RIGHT PANEL: Two-Tab Context-Aware AI Assistant */}
         <aside
+          style={{ width: mobileTab === 'ai' ? '100%' : `${rightWidth}px` }}
           className={cn(
-            'border-l bg-card/40 flex-col shrink-0 transition-all duration-200',
-            mobileTab === 'ai' ? 'flex w-full lg:w-80' : 'hidden',
-            showRightPanel ? 'lg:flex lg:w-80' : 'lg:hidden'
+            'border-l bg-card/40 flex-col shrink-0 min-h-0',
+            mobileTab === 'ai' ? 'flex lg:w-auto' : 'hidden',
+            showRightPanel ? 'lg:flex' : 'lg:hidden'
           )}
         >
+          {/* AI Header */}
           <div className="flex h-12 shrink-0 items-center justify-between border-b px-3.5">
             <div className="flex items-center gap-2 min-w-0">
               <Sparkles className="h-4 w-4 text-[#8BD7D1] shrink-0" />
               <span className="truncate text-xs font-semibold">AI Note Assistant</span>
-              <Badge variant="default" className="text-[10px] shrink-0">
-                Context Aware
-              </Badge>
             </div>
             <button
               type="button"
@@ -612,91 +713,141 @@ export function NoteEditorPage() {
             </button>
           </div>
 
-          <div className="border-b p-3 space-y-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {/* Two Tabs: Chat & Quick Actions */}
+          <div className="grid grid-cols-2 border-b bg-card/30 p-1.5 gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={() => setAiTab('chat')}
+              className={cn(
+                'flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition-colors',
+                aiTab === 'chat'
+                  ? 'bg-[#414A50] text-[#CAEDDE] shadow-sm'
+                  : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+              )}
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              Chat
+            </button>
+            <button
+              type="button"
+              onClick={() => setAiTab('quick')}
+              className={cn(
+                'flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition-colors',
+                aiTab === 'quick'
+                  ? 'bg-[#414A50] text-[#CAEDDE] shadow-sm'
+                  : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+              )}
+            >
+              <Wand2 className="h-3.5 w-3.5" />
               Quick Actions
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {AI_QUICK_ACTIONS.map((action) => (
-                <button
-                  key={action}
-                  type="button"
-                  onClick={() => triggerMockAi(action)}
-                  className="rounded-md border bg-background px-2.5 py-1 text-[11px] font-medium text-foreground/90 hover:border-[#8BD7D1] hover:bg-[#CAEDDE]/40 transition-colors"
-                >
-                  {action}
-                </button>
-              ))}
+            </button>
+          </div>
+
+          {/* Tab Body */}
+          {aiTab === 'chat' ? (
+            <div className="flex-1 min-h-0">
+              <AiChatWorkspace
+                compact
+                noteId={noteData?._id || null}
+                notebookId={notebookData?._id || null}
+                context={{
+                  notebookTitle: notebookData?.title || '',
+                  pageTitle: currentTitle,
+                  pageText: editor?.getText() || '',
+                }}
+                onInsertReply={handleInsertChatReply}
+              />
             </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-3 space-y-3">
-            {aiMessages.map((msg) => (
-              <div
-                key={msg.id}
-                className={cn(
-                  'rounded-xl px-3 py-2 text-xs leading-relaxed',
-                  msg.role === 'user'
-                    ? 'ml-6 bg-[#414A50] text-[#CAEDDE]'
-                    : 'mr-4 border bg-card text-card-foreground'
-                )}
-              >
-                {msg.text}
-              </div>
-            ))}
-
-            {aiPreview && (
-              <div className="rounded-xl border border-[#8BD7D1] bg-[#CAEDDE]/30 dark:bg-[#414A50]/50 p-3 space-y-2.5 animate-fade-in">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-semibold text-[#414A50] dark:text-[#8BD7D1]">
-                    Preview: {aiPreview.action}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setAiPreview(null)}
-                    className="text-muted-foreground hover:text-foreground"
-                    aria-label="Discard preview"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-                <div
-                  className="rounded-lg border bg-background p-2.5 text-xs prose-sm max-h-40 overflow-y-auto"
-                  dangerouslySetInnerHTML={{ __html: aiPreview.html }}
-                />
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    size="sm"
-                    className="h-7 flex-1 text-xs bg-[#414A50] text-[#CAEDDE]"
-                    onClick={() => applyPreview('replace')}
-                  >
-                    <Check className="h-3 w-3" />
-                    Apply
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    className="h-7 flex-1 text-xs"
-                    onClick={() => applyPreview('insert')}
-                  >
-                    Insert Below
-                  </Button>
+          ) : (
+            <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+              <div className="space-y-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Transform Selected Text or Page
+                </p>
+                <div className="grid grid-cols-1 gap-1.5">
+                  {AI_QUICK_ACTIONS.map((action) => (
+                    <button
+                      key={action}
+                      type="button"
+                      disabled={isRunningAction}
+                      onClick={() => runQuickAction(action)}
+                      className="flex items-center justify-between rounded-lg border bg-background px-3 py-2 text-left text-xs font-medium text-foreground/90 hover:border-[#8BD7D1] hover:bg-[#CAEDDE]/30 dark:hover:bg-[#414A50] disabled:opacity-50 transition-colors"
+                    >
+                      <span>{action}</span>
+                      <Wand2 className="h-3.5 w-3.5 text-[#8BD7D1]" />
+                    </button>
+                  ))}
                 </div>
               </div>
-            )}
-          </div>
 
-          <form onSubmit={handleCustomPrompt} className="border-t p-3 flex gap-2 bg-background/60">
-            <Input
-              value={aiPrompt}
-              onChange={(e) => setAiPrompt(e.target.value)}
-              placeholder="Ask AI to edit or explain..."
-              className="h-8 text-xs"
-            />
-            <Button type="submit" size="icon" className="h-8 w-8 shrink-0 bg-[#414A50] text-[#CAEDDE]" aria-label="Send AI prompt">
-              <Send className="h-3.5 w-3.5" />
-            </Button>
-          </form>
+              {isRunningAction && (
+                <div className="flex items-center gap-2 rounded-xl border bg-card p-3 text-xs text-muted-foreground">
+                  <Loader2 className="h-4 w-4 animate-spin text-[#8BD7D1]" />
+                  <span>Generating AI transformation...</span>
+                </div>
+              )}
+
+              {quickActionError && (
+                <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 space-y-2">
+                  <div className="flex items-start gap-2 text-xs text-destructive">
+                    <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>{quickActionError.message}</span>
+                  </div>
+                  {quickActionError.retryable && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => runQuickAction(quickActionError.action)}
+                      className="h-7 text-xs border-destructive/40"
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      Retry
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {aiPreview && (
+                <div className="rounded-xl border border-[#8BD7D1] bg-[#CAEDDE]/30 dark:bg-[#414A50]/50 p-3 space-y-2.5 animate-fade-in">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold text-[#414A50] dark:text-[#8BD7D1]">
+                      Preview: {aiPreview.action}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAiPreview(null)}
+                      className="text-muted-foreground hover:text-foreground"
+                      aria-label="Discard preview"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <div
+                    className="rounded-lg border bg-background p-2.5 text-xs prose-sm max-h-56 overflow-y-auto"
+                    dangerouslySetInnerHTML={{ __html: aiPreview.html }}
+                  />
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      size="sm"
+                      className="h-7 flex-1 text-xs bg-[#414A50] text-[#CAEDDE]"
+                      onClick={() => applyPreview('replace')}
+                    >
+                      <Check className="h-3 w-3" />
+                      {aiPreview.selectionRange ? 'Replace Selection' : 'Replace Page'}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 flex-1 text-xs"
+                      onClick={() => applyPreview('insert')}
+                    >
+                      Insert Below
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </aside>
       </div>
     </div>

@@ -28,6 +28,11 @@ const aiMessageSchema = new mongoose.Schema(
       trim: true,
       default: null,
     },
+    clientMessageId: {
+      type: String,
+      trim: true,
+      default: null,
+    },
   },
   {
     timestamps: true,
