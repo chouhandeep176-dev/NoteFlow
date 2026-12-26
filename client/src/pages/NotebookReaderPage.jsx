@@ -1,20 +1,34 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useEditor, EditorContent } from '@tiptap/react';
-import { ArrowLeft, BookOpen, Loader2, Pencil } from 'lucide-react';
+import {
+  ArrowLeft,
+  BookOpen,
+  Loader2,
+  Maximize2,
+  Minimize2,
+  Moon,
+  Pencil,
+  Sun,
+} from 'lucide-react';
 import { getTipTapExtensions } from '@/lib/tiptap';
 import { notebookService } from '@/services/notebookService';
+import { useAppStore } from '@/store/useAppStore';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 export function NotebookReaderPage() {
   const { notebookId } = useParams();
+  const theme = useAppStore((s) => s.theme);
+  const toggleTheme = useAppStore((s) => s.toggleTheme);
+
   const [notebook, setNotebook] = useState(null);
   const [pages, setPages] = useState([]);
   const [activePageId, setActivePageId] = useState(null);
   const [activePage, setActivePage] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isPageLoading, setIsPageLoading] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [error, setError] = useState('');
 
   const editor = useEditor({
@@ -73,6 +87,17 @@ export function NotebookReaderPage() {
     };
   }, [activePageId, editor]);
 
+  useEffect(() => {
+    if (!isFullscreen) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsFullscreen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isFullscreen]);
+
   if (isLoading) {
     return (
       <div className="flex h-full items-center justify-center bg-background">
@@ -97,7 +122,12 @@ export function NotebookReaderPage() {
   }
 
   return (
-    <div className="flex h-full flex-col bg-background text-foreground animate-fade-in">
+    <div
+      className={cn(
+        'flex flex-col bg-background text-foreground animate-fade-in',
+        isFullscreen ? 'fixed inset-0 z-50 h-screen w-screen' : 'h-full'
+      )}
+    >
       {/* Sub-header for Reading Mode */}
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-[#85A6B1]/30 bg-card/50 px-4 lg:px-6">
         <div className="flex items-center gap-3 min-w-0">
@@ -115,7 +145,7 @@ export function NotebookReaderPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="rounded-full border border-[#8BD7D1]/50 bg-[#CAEDDE]/40 dark:bg-[#414A50] px-2.5 py-0.5 text-[11px] font-medium text-[#414A50] dark:text-[#CAEDDE]">
+          <span className="hidden sm:inline-flex rounded-full border border-[#8BD7D1]/50 bg-[#CAEDDE]/40 dark:bg-[#414A50] px-2.5 py-0.5 text-[11px] font-medium text-[#414A50] dark:text-[#CAEDDE]">
             Reading Mode
           </span>
           {activePageId && (
@@ -126,6 +156,38 @@ export function NotebookReaderPage() {
               </Button>
             </Link>
           )}
+          {isFullscreen && (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              onClick={toggleTheme}
+              className="h-7 w-7 text-[#85A6B1] hover:text-[#414A50] dark:hover:text-[#CAEDDE]"
+              title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-4 w-4 text-[#8BD7D1]" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="icon"
+            variant="outline"
+            onClick={() => setIsFullscreen((v) => !v)}
+            className="h-7 w-7"
+            title={isFullscreen ? 'Return to normal size' : 'Fullscreen'}
+            aria-label={isFullscreen ? 'Return to normal size' : 'Fullscreen'}
+          >
+            {isFullscreen ? (
+              <Minimize2 className="h-3.5 w-3.5" />
+            ) : (
+              <Maximize2 className="h-3.5 w-3.5" />
+            )}
+          </Button>
         </div>
       </div>
 
