@@ -24,12 +24,18 @@ const QUICK_ACTION_INSTRUCTIONS = {
 function mapOpenAIError(error) {
   const status = error?.status || error?.response?.status;
   const code = error?.code || error?.error?.code;
+  const type = error?.type || error?.error?.type;
 
-  if (code === 'insufficient_quota' || status === 402) {
+  if (
+    code === 'insufficient_quota' ||
+    code === 'credit_balance_exhausted' ||
+    type === 'insufficient_quota' ||
+    status === 402
+  ) {
     const err = new Error(
-      'AI usage quota has been exceeded. Please check your OpenAI API plan or billing.'
+      'OpenAI API credits are exhausted (0 balance). Please add credits to your OpenAI account or update OPENAI_API_KEY on Render.'
     );
-    err.statusCode = 429;
+    err.statusCode = 402;
     err.errorCode = 'QUOTA_EXCEEDED';
     err.retryable = false;
     return err;
