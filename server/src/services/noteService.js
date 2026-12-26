@@ -44,6 +44,11 @@ export async function createNoteWithInitialPage({
   });
 
   const plainText = extractTipTapPlainText(content);
+  if (plainText.length > 10000) {
+    const err = new Error('Page content cannot exceed 10,000 characters.');
+    err.statusCode = 400;
+    throw err;
+  }
   const page = await NotePage.create({
     noteId: note._id,
     userId,
@@ -73,6 +78,11 @@ export async function addPageToNote({ userId, noteObjectId, pageTitle = 'Untitle
 
   const nextOrder = note.pages.length;
   const plainText = extractTipTapPlainText(content);
+  if (plainText.length > 10000) {
+    const err = new Error('Page content cannot exceed 10,000 characters.');
+    err.statusCode = 400;
+    throw err;
+  }
   const page = await NotePage.create({
     noteId: note._id,
     userId,
@@ -148,9 +158,15 @@ export async function autosavePage({
   const now = new Date();
   if (pageTitle !== undefined) page.pageTitle = pageTitle;
   if (content !== undefined) {
+    const nextPlainText = extractTipTapPlainText(content);
+    if (nextPlainText.length > 10000) {
+      const err = new Error('Page content cannot exceed 10,000 characters.');
+      err.statusCode = 400;
+      throw err;
+    }
     page.content = content;
-    page.plainText = extractTipTapPlainText(content);
-    page.wordCount = countWords(page.plainText);
+    page.plainText = nextPlainText;
+    page.wordCount = countWords(nextPlainText);
   }
   page.lastAutosavedAt = now;
   await page.save();

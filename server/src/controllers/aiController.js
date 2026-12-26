@@ -15,15 +15,19 @@ const createConversationSchema = z.object({
 });
 
 const sendMessageSchema = z.object({
-  content: z.string().trim().min(1, 'Message cannot be empty').max(6000),
+  content: z
+    .string()
+    .trim()
+    .min(1, 'Message cannot be empty')
+    .max(1700, 'Prompt cannot exceed 1,700 characters.'),
   clientMessageId: z.string().trim().max(100).optional(),
   retryMessageId: z.string().trim().optional(),
   context: z
     .object({
       notebookTitle: z.string().max(200).optional(),
       pageTitle: z.string().max(200).optional(),
-      pageContent: z.string().max(12000).optional(),
-      pageText: z.string().max(12000).optional(),
+      pageContent: z.string().max(15000).optional(),
+      pageText: z.string().max(15000).optional(),
     })
     .optional(),
 });
@@ -34,7 +38,7 @@ const quickActionSchema = z.object({
     .string()
     .trim()
     .min(1, 'Add some content to the active page first.')
-    .max(12000),
+    .max(15000),
   pageTitle: z.string().trim().max(200).optional().default(''),
   notebookTitle: z.string().trim().max(200).optional().default(''),
 });

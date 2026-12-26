@@ -231,7 +231,7 @@ export async function generateChatReply({
     groq,
     messages,
     temperature: 0.5,
-    maxTokens: 2048,
+    maxTokens: 4096,
     onDelta,
     emptyErrorMessage: 'Groq returned an empty response. Please retry.',
   });
@@ -275,7 +275,7 @@ export async function runQuickAction({
     groq,
     messages,
     temperature: 0.35,
-    maxTokens: 2400,
+    maxTokens: 4096,
     onDelta,
     emptyErrorMessage: 'Groq returned an empty transformation. Please retry.',
   });

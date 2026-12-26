@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import rehypeHighlight from 'rehype-highlight';
+import rehypeSanitize from 'rehype-sanitize';
 import {
   AlertCircle,
   Copy,
@@ -17,6 +21,9 @@ import { aiService } from '@/services/aiService';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import '@/styles/ai-markdown.css';
+
+export const MAX_PROMPT_CHARS = 1700;
 
 function AiSkeletonLoader() {
   return (
@@ -44,9 +51,45 @@ function formatStreamingPreview(rawText) {
       : Math.max(markerIdx, xmlIdx);
   if (tagIdx === -1) return rawText;
   const before = rawText.slice(0, tagIdx).trim();
-  return before
-    ? `${before}\n\nDrafting updated page content in editor...`
-    : 'Drafting updated page content in editor...';
+  const after = rawText
+    .slice(tagIdx)
+    .replace(/---NOTEFLOW_PAGE_REVISION_START---/gi, '')
+    .replace(/---NOTEFLOW_PAGE_REVISION_END---/gi, '')
+    .replace(/<\/?noteflow_page_revision>/gi, '')
+    .trim();
+  return [before, after].filter(Boolean).join('\n\n');
+}
+
+const markdownComponents = {
+  pre({ children }) {
+    const child = Array.isArray(children) ? children[0] : children;
+    const className = child?.props?.className || '';
+    const langMatch = className.match(/language-([\w-]+)/);
+    const language = langMatch ? langMatch[1] : 'code';
+
+    return (
+      <div className="nf-ai-code-wrap">
+        <div className="nf-ai-code-header">
+          <span>{language}</span>
+        </div>
+        <pre>{children}</pre>
+      </div>
+    );
+  },
+};
+
+function MarkdownMessage({ content }) {
+  return (
+    <div className="nf-ai-markdown">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        rehypePlugins={[rehypeHighlight, rehypeSanitize]}
+        components={markdownComponents}
+      >
+        {content || ''}
+      </ReactMarkdown>
+    </div>
+  );
 }
 
 export function AiChatWorkspace({
@@ -57,7 +100,11 @@ export function AiChatWorkspace({
   notebookId = null,
   onInsertReply,
   onPageRevision,
+  onLoadingChange,
   newChatSignal = 0,
+  historyToggleSignal = 0,
+  onConversationsCountChange,
+  externalAssistantMessage = null,
   hideToolbarControls = false,
 }) {
   const [conversations, setConversations] = useState([]);
@@ -67,6 +114,7 @@ export function AiChatWorkspace({
   const [showHistory, setShowHistory] = useState(!compact);
 
   const [prompt, setPrompt] = useState('');
+  const [validationError, setValidationError] = useState('');
   const [isLoadingList, setIsLoadingList] = useState(true);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [isSending, setIsSending] = useState(false);
@@ -75,6 +123,8 @@ export function AiChatWorkspace({
 
   const messagesEndRef = useRef(null);
   const prevNewChatSignalRef = useRef(newChatSignal);
+  const prevHistorySignalRef = useRef(historyToggleSignal);
+  const lastExternalIdRef = useRef(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -83,6 +133,14 @@ export function AiChatWorkspace({
   useEffect(() => {
     scrollToBottom();
   }, [messages, isSending, streamingText]);
+
+  useEffect(() => {
+    onLoadingChange?.(isSending);
+  }, [isSending, onLoadingChange]);
+
+  useEffect(() => {
+    onConversationsCountChange?.(conversations.length);
+  }, [conversations.length, onConversationsCountChange]);
 
   const loadConversations = useCallback(async () => {
     setIsLoadingList(true);
@@ -131,6 +189,7 @@ export function AiChatWorkspace({
   const handleNewChat = useCallback(async () => {
     if (isSending) return;
     setFailedState(null);
+    setValidationError('');
     setStreamingText('');
     try {
       const conv = await aiService.createConversation({
@@ -156,6 +215,36 @@ export function AiChatWorkspace({
       handleNewChat();
     }
   }, [newChatSignal, handleNewChat]);
+
+  useEffect(() => {
+    if (historyToggleSignal !== prevHistorySignalRef.current) {
+      prevHistorySignalRef.current = historyToggleSignal;
+      setShowHistory((v) => !v);
+    }
+  }, [historyToggleSignal]);
+
+  useEffect(() => {
+    if (
+      externalAssistantMessage &&
+      externalAssistantMessage.id &&
+      externalAssistantMessage.id !== lastExternalIdRef.current
+    ) {
+      lastExternalIdRef.current = externalAssistantMessage.id;
+      setMessages((prev) => [
+        ...prev,
+        {
+          _id: `qa-user-${externalAssistantMessage.id}`,
+          role: 'user',
+          content: `Quick Action: ${externalAssistantMessage.action}`,
+        },
+        {
+          _id: `qa-ai-${externalAssistantMessage.id}`,
+          role: 'assistant',
+          content: externalAssistantMessage.markdown,
+        },
+      ]);
+    }
+  }, [externalAssistantMessage]);
 
   const handleDeleteConversation = async (e, id) => {
     e.stopPropagation();
@@ -214,6 +303,15 @@ export function AiChatWorkspace({
           },
           onDone: (evt) => {
             setStreamingText('');
+            const displayAssistant = evt.assistantMessage
+              ? {
+                  ...evt.assistantMessage,
+                  content: evt.revisedMarkdown
+                    ? `${evt.assistantMessage.content}\n\n${evt.revisedMarkdown}`
+                    : evt.assistantMessage.content,
+                }
+              : null;
+
             setMessages((prev) => {
               const withoutTemp = prev.filter(
                 (m) =>
@@ -223,7 +321,7 @@ export function AiChatWorkspace({
               );
               const next = [...withoutTemp];
               if (evt.userMessage) next.push(evt.userMessage);
-              if (evt.assistantMessage) next.push(evt.assistantMessage);
+              if (displayAssistant) next.push(displayAssistant);
               return next;
             });
 
@@ -288,6 +386,15 @@ export function AiChatWorkspace({
     const text = prompt.trim();
     if (!text || isSending) return;
 
+    if (text.length > MAX_PROMPT_CHARS) {
+      setValidationError(
+        `Prompt exceeds the ${MAX_PROMPT_CHARS.toLocaleString()} character limit (${text.length.toLocaleString()} / ${MAX_PROMPT_CHARS.toLocaleString()}).`
+      );
+      return;
+    }
+
+    setValidationError('');
+
     let targetConvId = activeConvId;
     if (!targetConvId) {
       try {
@@ -346,6 +453,7 @@ export function AiChatWorkspace({
 
   const activeContext =
     typeof getContext === 'function' ? getContext() : context;
+  const promptOverLimit = prompt.length > MAX_PROMPT_CHARS;
 
   return (
     <div className="flex h-full min-h-0 overflow-hidden">
@@ -359,7 +467,7 @@ export function AiChatWorkspace({
             className="w-full bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
           >
             <Plus className="h-4 w-4 text-[#8BD7D1]" />
-            New Chat
+            Chat
           </Button>
 
           <div className="relative">
@@ -415,14 +523,14 @@ export function AiChatWorkspace({
 
       {/* Main Chat Column */}
       <div className="flex flex-1 flex-col min-w-0 min-h-0">
-        {/* Compact Controls Bar */}
-        <div
-          className={cn(
-            'flex items-center justify-between gap-2 border-b px-3 py-1.5 bg-card/30 shrink-0',
-            !compact && 'md:hidden'
-          )}
-        >
-          {!hideToolbarControls ? (
+        {/* Compact Controls Bar (shown only when not controlled by editor header) */}
+        {!hideToolbarControls && (
+          <div
+            className={cn(
+              'flex items-center justify-between gap-2 border-b px-3 py-1.5 bg-card/30 shrink-0',
+              !compact && 'md:hidden'
+            )}
+          >
             <Button
               type="button"
               size="sm"
@@ -432,30 +540,24 @@ export function AiChatWorkspace({
               className="h-7 px-2.5 text-xs"
             >
               <Plus className="h-3.5 w-3.5 text-[#8BD7D1]" />
-              New Chat
+              Chat
             </Button>
-          ) : (
-            <span className="text-[11px] text-muted-foreground truncate">
-              {activeContext?.pageTitle
-                ? `Context: ${activeContext.pageTitle}`
-                : 'Page context active'}
-            </span>
-          )}
 
-          <button
-            type="button"
-            onClick={() => setShowHistory((v) => !v)}
-            className={cn(
-              'inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors shrink-0',
-              showHistory
-                ? 'bg-[#CAEDDE]/60 text-[#414A50] dark:bg-[#414A50] dark:text-[#CAEDDE]'
-                : 'text-muted-foreground hover:bg-secondary'
-            )}
-          >
-            <History className="h-3.5 w-3.5" />
-            History ({conversations.length})
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => setShowHistory((v) => !v)}
+              className={cn(
+                'inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors shrink-0',
+                showHistory
+                  ? 'bg-[#CAEDDE]/60 text-[#414A50] dark:bg-[#414A50] dark:text-[#CAEDDE]'
+                  : 'text-muted-foreground hover:bg-secondary'
+              )}
+            >
+              <History className="h-3.5 w-3.5" />
+              History ({conversations.length})
+            </button>
+          </div>
+        )}
 
         {/* Collapsible History Drawer */}
         {showHistory && (
@@ -542,13 +644,17 @@ export function AiChatWorkspace({
               >
                 <div
                   className={cn(
-                    'max-w-[90%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap',
+                    'max-w-[92%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed',
                     msg.role === 'user'
-                      ? 'bg-[#414A50] text-[#CAEDDE] rounded-br-sm'
-                      : 'border bg-card text-card-foreground rounded-bl-sm shadow-sm'
+                      ? 'bg-[#414A50] text-[#CAEDDE] rounded-br-sm whitespace-pre-wrap'
+                      : 'border bg-card text-card-foreground rounded-bl-sm shadow-sm w-full'
                   )}
                 >
-                  {msg.content}
+                  {msg.role === 'assistant' ? (
+                    <MarkdownMessage content={msg.content} />
+                  ) : (
+                    msg.content
+                  )}
                 </div>
                 {msg.role === 'assistant' && (
                   <div className="flex items-center gap-1 px-1">
@@ -581,8 +687,10 @@ export function AiChatWorkspace({
           {isSending &&
             (streamingText ? (
               <div className="flex flex-col items-start gap-1">
-                <div className="max-w-[90%] rounded-2xl rounded-bl-sm border bg-card px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap text-card-foreground shadow-sm">
-                  {formatStreamingPreview(streamingText)}
+                <div className="w-full max-w-[92%] rounded-2xl rounded-bl-sm border bg-card px-3.5 py-2.5 text-xs leading-relaxed text-card-foreground shadow-sm">
+                  <MarkdownMessage
+                    content={formatStreamingPreview(streamingText)}
+                  />
                 </div>
               </div>
             ) : (
@@ -614,35 +722,71 @@ export function AiChatWorkspace({
           <div ref={messagesEndRef} />
         </div>
 
-        {/* Prompt Input */}
+        {/* Prompt Input & Character Counter */}
         <form
           onSubmit={handleSend}
-          className="border-t p-3 flex gap-2 bg-background/60 shrink-0"
+          className="border-t p-3 space-y-1.5 bg-background/60 shrink-0"
         >
-          <Input
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder={
-              activeContext?.pageTitle
-                ? `Ask or edit "${activeContext.pageTitle}"...`
-                : 'Ask NoteFlow AI...'
-            }
-            disabled={isSending}
-            className="h-9 text-xs"
-          />
-          <Button
-            type="submit"
-            size="icon"
-            disabled={isSending || !prompt.trim()}
-            className="h-9 w-9 shrink-0 bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
-            aria-label="Send message"
-          >
-            {isSending ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Send className="h-3.5 w-3.5" />
-            )}
-          </Button>
+          {validationError && (
+            <p className="text-[11px] font-medium text-destructive">
+              {validationError}
+            </p>
+          )}
+          <div className="flex gap-2">
+            <Input
+              value={prompt}
+              onChange={(e) => {
+                const val = e.target.value;
+                setPrompt(val);
+                if (val.length <= MAX_PROMPT_CHARS && validationError) {
+                  setValidationError('');
+                }
+              }}
+              placeholder={
+                activeContext?.pageTitle
+                  ? `Ask or edit "${activeContext.pageTitle}"...`
+                  : 'Ask NoteFlow AI...'
+              }
+              disabled={isSending}
+              className={cn(
+                'h-9 text-xs',
+                promptOverLimit &&
+                  'border-destructive focus-visible:ring-destructive'
+              )}
+            />
+            <Button
+              type="submit"
+              size="icon"
+              disabled={isSending || !prompt.trim() || promptOverLimit}
+              className="h-9 w-9 shrink-0 bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
+              aria-label="Send message"
+            >
+              {isSending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Send className="h-3.5 w-3.5" />
+              )}
+            </Button>
+          </div>
+          <div className="flex items-center justify-between text-[10px]">
+            <span className="text-muted-foreground">
+              {promptOverLimit
+                ? `Exceeds ${MAX_PROMPT_CHARS.toLocaleString()} char limit`
+                : 'Shift+Enter or Send to submit'}
+            </span>
+            <span
+              className={cn(
+                'tabular-nums font-medium',
+                promptOverLimit
+                  ? 'text-destructive'
+                  : prompt.length > MAX_PROMPT_CHARS * 0.9
+                    ? 'text-amber-500'
+                    : 'text-muted-foreground'
+              )}
+            >
+              {prompt.length.toLocaleString()} / {MAX_PROMPT_CHARS.toLocaleString()}
+            </span>
+          </div>
         </form>
       </div>
     </div>
