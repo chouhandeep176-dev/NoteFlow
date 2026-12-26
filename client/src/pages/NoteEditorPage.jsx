@@ -1,16 +1,20 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useEditor, EditorContent, generateJSON } from '@tiptap/react';
+import { DOMParser as ProseMirrorDOMParser } from '@tiptap/pm/model';
 import {
   AlertCircle,
+  ArrowRight,
   Bold,
   BookOpen,
   Check,
   Code2,
+  FileText,
   Heading1,
   Heading2,
   History,
   Italic,
+  Languages,
   List,
   ListOrdered,
   Loader2,
@@ -19,6 +23,7 @@ import {
   PanelLeftOpen,
   PanelRightClose,
   PanelRightOpen,
+  PenLine,
   Plus,
   Quote,
   Redo2,
@@ -46,15 +51,57 @@ import { cn } from '@/lib/utils';
 
 const MAX_PAGE_CHARS = 10000;
 
-const AI_QUICK_ACTIONS = [
-  'Expand Content',
-  'Make Professional',
-  'Fix Grammar',
-  'Summarize',
-  'Simplify Explanation',
-  'Convert to Bullet Points',
-  'Improve Writing',
-  'Translate',
+const QUICK_ACTION_GROUPS = [
+  {
+    heading: 'Refine writing',
+    items: [
+      {
+        action: 'Make Professional',
+        subtitle: 'Use a more formal tone',
+        icon: PenLine,
+      },
+      {
+        action: 'Fix Grammar',
+        subtitle: 'Correct spelling and grammar',
+        icon: Check,
+      },
+      {
+        action: 'Improve Writing',
+        subtitle: 'Improve clarity and flow',
+        icon: Sparkles,
+      },
+      {
+        action: 'Translate',
+        subtitle: 'Translate or adapt language',
+        icon: Languages,
+      },
+    ],
+  },
+  {
+    heading: 'Restructure content',
+    items: [
+      {
+        action: 'Expand Content',
+        subtitle: 'Add context and an example',
+        icon: Plus,
+      },
+      {
+        action: 'Summarize',
+        subtitle: 'Keep only the key points',
+        icon: FileText,
+      },
+      {
+        action: 'Simplify Explanation',
+        subtitle: 'Use plain language',
+        icon: MessageSquare,
+      },
+      {
+        action: 'Convert to Bullet Points',
+        subtitle: 'Turn paragraphs into a list',
+        icon: List,
+      },
+    ],
+  },
 ];
 
 function ToolbarButton({ active, onClick, icon: Icon, label, disabled = false }) {
@@ -306,13 +353,15 @@ export function NoteEditorPage() {
     const chunks = splitMarkdownByCharLimit(markdown, 9200);
     const firstHtml = markdownToHtml(chunks[0]);
 
-    // Apply as a single undoable ProseMirror transaction
+    // Overwrite entire document as a single undoable ProseMirror transaction
     editor.setEditable(true);
-    editor
-      .chain()
-      .focus()
-      .insertContentAt({ from: 0, to: editor.state.doc.content.size }, firstHtml)
-      .run();
+    const wrapper = document.createElement('div');
+    wrapper.innerHTML = firstHtml;
+    const parsedDoc = ProseMirrorDOMParser.fromSchema(editor.schema).parse(wrapper);
+    const { state, view } = editor;
+    const tr = state.tr.replaceWith(0, state.doc.content.size, parsedDoc.content);
+    view.dispatch(tr);
+    editor.commands.focus('start');
 
     const updatedTxt = editor.getText() || '';
     setCharCount(updatedTxt.length);
@@ -783,18 +832,22 @@ export function NoteEditorPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              <span
-                className={cn(
-                  'hidden sm:inline text-[11px] tabular-nums',
-                  charCount > MAX_PAGE_CHARS
-                    ? 'text-destructive font-semibold'
-                    : charCount > MAX_PAGE_CHARS * 0.9
-                      ? 'text-amber-500 font-medium'
-                      : 'text-muted-foreground'
-                )}
-              >
-                {wordCount} words · {charCount.toLocaleString()} / {MAX_PAGE_CHARS.toLocaleString()} chars · {saveStatus}
-              </span>
+              {isAiBusy ? (
+                <div className="hidden sm:block h-3 w-28 rounded-full bg-muted animate-pulse" />
+              ) : (
+                <span
+                  className={cn(
+                    'hidden sm:inline text-[11px] tabular-nums',
+                    charCount > MAX_PAGE_CHARS
+                      ? 'text-destructive font-semibold'
+                      : charCount > MAX_PAGE_CHARS * 0.9
+                        ? 'text-amber-500 font-medium'
+                        : 'text-muted-foreground'
+                  )}
+                >
+                  {wordCount} words · {charCount.toLocaleString()} / {MAX_PAGE_CHARS.toLocaleString()} chars · {saveStatus}
+                </span>
+              )}
               <Button
                 size="sm"
                 onClick={handleSavePage}
@@ -865,24 +918,29 @@ export function NoteEditorPage() {
             }}
           >
             {isAiBusy && (
-              <div className="sticky top-4 z-20 mx-auto mb-4 max-w-3xl rounded-2xl border border-[#8BD7D1]/60 bg-background/90 backdrop-blur-sm p-5 shadow-lg space-y-3 animate-fade-in">
-                <div className="flex items-center justify-between text-xs font-medium text-[#414A50] dark:text-[#CAEDDE]">
-                  <span className="flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-[#8BD7D1] animate-pulse" />
-                    <span>NoteFlow AI is updating your page...</span>
-                  </span>
-                  {actionStreamChars > 0 && (
-                    <span className="text-[11px] text-muted-foreground tabular-nums">
-                      {actionStreamChars} chars
-                    </span>
-                  )}
-                </div>
-                <div className="space-y-2.5 animate-pulse">
-                  <div className="h-5 w-1/2 rounded bg-muted" />
-                  <div className="h-3 w-full rounded bg-muted" />
-                  <div className="h-3 w-5/6 rounded bg-muted" />
-                  <div className="h-3 w-4/5 rounded bg-muted" />
-                  <div className="h-16 w-full rounded-lg bg-muted/80" />
+              <div className="absolute inset-0 z-20 overflow-hidden bg-background/85 backdrop-blur-[2px] px-6 py-10 md:px-12 animate-fade-in">
+                <div className="mx-auto max-w-3xl space-y-5 animate-pulse">
+                  <div className="h-3.5 w-3/4 rounded-full bg-muted" />
+                  <div className="h-3.5 w-2/5 rounded-full bg-muted" />
+                  <div className="h-3.5 w-1/3 rounded-full bg-muted" />
+                  <div className="pt-2">
+                    <div className="h-8 w-3/5 rounded-lg bg-muted" />
+                  </div>
+                  <div className="h-3.5 w-1/4 rounded-full bg-muted" />
+                  <div className="space-y-2.5 pt-1">
+                    <div className="h-3.5 w-4/5 rounded-full bg-muted" />
+                    <div className="h-3.5 w-3/5 rounded-full bg-muted" />
+                  </div>
+                  <div className="rounded-xl border border-border/70 bg-card/60 p-4 space-y-2.5">
+                    <div className="h-3 w-1/2 rounded-full bg-muted" />
+                    <div className="h-3 w-3/4 rounded-full bg-muted" />
+                    <div className="h-3 w-2/5 rounded-full bg-muted" />
+                  </div>
+                  <div className="h-3.5 w-1/3 rounded-full bg-muted" />
+                  <div className="space-y-2.5">
+                    <div className="h-3.5 w-5/6 rounded-full bg-muted" />
+                    <div className="h-3.5 w-2/3 rounded-full bg-muted" />
+                  </div>
                 </div>
               </div>
             )}
@@ -1011,56 +1069,70 @@ export function NoteEditorPage() {
             />
           </div>
           {aiTab === 'quick' && (
-            <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Active Page Quick Actions
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setAiTab('chat')}
-                    className="inline-flex items-center gap-1 text-[11px] text-[#85A6B1] hover:text-foreground"
-                  >
-                    <MessageSquare className="h-3 w-3" />
-                    Back to Chat
-                  </button>
-                </div>
-                <p className="text-[11px] text-muted-foreground">
-                  Applies to <strong>{currentTitle || 'Untitled Slide'}</strong> and previews the full revision in your editor.
+            <div className="flex-1 overflow-y-auto p-4 space-y-5">
+              <div className="space-y-1">
+                <h3 className="text-base font-bold tracking-tight">Quick Actions</h3>
+                <p className="text-xs text-muted-foreground">
+                  Choose an action to rewrite and update the active page.
                 </p>
-                <div className="grid grid-cols-1 gap-1.5">
-                  {AI_QUICK_ACTIONS.map((action) => (
-                    <button
-                      key={action}
-                      type="button"
-                      disabled={isRunningAction}
-                      onClick={() => runQuickAction(action)}
-                      className="flex items-center justify-between rounded-lg border bg-background px-3 py-2 text-left text-xs font-medium text-foreground/90 hover:border-[#8BD7D1] hover:bg-[#CAEDDE]/30 dark:hover:bg-[#414A50] disabled:opacity-50 transition-colors"
-                    >
-                      <span>{action}</span>
-                      <Wand2 className="h-3.5 w-3.5 text-[#8BD7D1]" />
-                    </button>
-                  ))}
+              </div>
+
+              <div className="flex items-center gap-3 rounded-xl border bg-card/70 px-3.5 py-2.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-muted-foreground">
+                  <FileText className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] text-muted-foreground">Active page</p>
+                  <p className="truncate text-xs font-semibold">
+                    {currentTitle || 'Untitled Slide'}
+                  </p>
                 </div>
               </div>
 
+              {QUICK_ACTION_GROUPS.map((group) => (
+                <div key={group.heading} className="space-y-2.5">
+                  <p className="text-xs font-semibold text-muted-foreground">
+                    {group.heading}
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.action}
+                          type="button"
+                          disabled={isAiBusy}
+                          onClick={() => runQuickAction(item.action)}
+                          className="group flex items-center justify-between gap-2 rounded-xl border bg-card/60 px-3 py-2.5 text-left transition-colors hover:border-[#8BD7D1] hover:bg-[#CAEDDE]/25 dark:hover:bg-[#414A50]/60 disabled:opacity-50"
+                        >
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <Icon className="h-4 w-4 shrink-0 mt-0.5 text-[#85A6B1] group-hover:text-[#8BD7D1]" />
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold leading-tight text-foreground">
+                                {item.action}
+                              </p>
+                              <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                                {item.subtitle}
+                              </p>
+                            </div>
+                          </div>
+                          <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70 group-hover:text-foreground group-hover:translate-x-0.5 transition-transform" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+
               {isRunningAction && (
-                <div className="rounded-xl border bg-card p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span className="flex items-center gap-2">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#8BD7D1]" />
-                      <span>Generating revision...</span>
-                    </span>
-                    {actionStreamChars > 0 && (
-                      <span className="text-[10px]">{actionStreamChars} chars</span>
-                    )}
-                  </div>
-                  <div className="space-y-2 animate-pulse">
-                    <div className="h-2.5 w-4/5 rounded bg-muted" />
-                    <div className="h-2.5 w-full rounded bg-muted" />
-                    <div className="h-2.5 w-2/3 rounded bg-muted" />
-                  </div>
+                <div className="flex items-center justify-between rounded-xl border bg-card px-3.5 py-2.5 text-xs text-muted-foreground">
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-[#8BD7D1]" />
+                    <span>Applying AI action...</span>
+                  </span>
+                  {actionStreamChars > 0 && (
+                    <span className="text-[11px] tabular-nums">{actionStreamChars} chars</span>
+                  )}
                 </div>
               )}
 

@@ -93,10 +93,10 @@ export function extractPageRevision(rawText) {
   if (!rawText) return { chatText: '', revisedMarkdown: null };
 
   const markerMatch = rawText.match(
-    /---NOTEFLOW_PAGE_REVISION_START---([\s\S]*?)---NOTEFLOW_PAGE_REVISION_END---/i
+    /---NOTEFLOW_PAGE_REVISION_START---([\s\S]*?)(?:---NOTEFLOW_PAGE_REVISION_END---|$)/i
   );
   const xmlMatch = rawText.match(
-    /<noteflow_page_revision>([\s\S]*?)<\/noteflow_page_revision>/i
+    /<noteflow_page_revision>([\s\S]*?)(?:<\/noteflow_page_revision>|$)/i
   );
   const match = markerMatch || xmlMatch;
 
@@ -107,16 +107,16 @@ export function extractPageRevision(rawText) {
   const revisedMarkdown = match[1].trim();
   const stripped = rawText
     .replace(
-      /---NOTEFLOW_PAGE_REVISION_START---[\s\S]*?---NOTEFLOW_PAGE_REVISION_END---/i,
+      /---NOTEFLOW_PAGE_REVISION_START---[\s\S]*?(?:---NOTEFLOW_PAGE_REVISION_END---|$)/i,
       ''
     )
-    .replace(/<noteflow_page_revision>[\s\S]*?<\/noteflow_page_revision>/i, '')
+    .replace(/<noteflow_page_revision>[\s\S]*?(?:<\/noteflow_page_revision>|$)/i, '')
     .trim();
 
   return {
     chatText:
       stripped ||
-      'I have prepared a revised version of your page. Review it in the editor and click Apply or Reject.',
+      'I have updated your page with the revised content.',
     revisedMarkdown,
   };
 }
