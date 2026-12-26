@@ -140,6 +140,19 @@
   @apply bg-[#CAEDDE]/50 dark:bg-[#414A50] px-1.5 py-0.5 rounded font-mono text-xs;
 }
 
+.ProseMirror table {
+  @apply w-full border-collapse my-4 text-sm overflow-hidden rounded-lg border border-border;
+}
+
+.ProseMirror th,
+.ProseMirror td {
+  @apply border border-border px-3 py-2 text-left align-top;
+}
+
+.ProseMirror th {
+  @apply bg-[#CAEDDE]/40 dark:bg-[#414A50] font-semibold;
+}
+
 /* Syntax Highlighting (Lowlight / Highlight.js tokens) */
 .notegenius-codeblock .hljs-comment,
 .notegenius-codeblock .hljs-quote {

@@ -1,6 +1,10 @@
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
+import Table from '@tiptap/extension-table';
+import TableRow from '@tiptap/extension-table-row';
+import TableCell from '@tiptap/extension-table-cell';
+import TableHeader from '@tiptap/extension-table-header';
 import { ReactNodeViewRenderer } from '@tiptap/react';
 import { common, createLowlight } from 'lowlight';
 import { CodeBlockComponent } from '@/components/editor/CodeBlockComponent';
@@ -24,7 +28,6 @@ const CustomCodeBlock = CodeBlockLowlight.extend({
           return false;
         }
 
-        // Check if cursor is on the last line of the code block
         const textAfterCursor = $from.parent.textBetween(
           $from.parentOffset,
           $from.parent.content.size,
@@ -44,7 +47,7 @@ const CustomCodeBlock = CodeBlockLowlight.extend({
 });
 
 /**
- * Base TipTap editor extensions configuration with Lowlight syntax highlighting.
+ * Base TipTap editor extensions configuration with Lowlight syntax highlighting & tables.
  */
 export function getTipTapExtensions(placeholderText = 'Start writing your notes...') {
   return [
@@ -52,6 +55,12 @@ export function getTipTapExtensions(placeholderText = 'Start writing your notes.
       codeBlock: false,
     }),
     CustomCodeBlock,
+    Table.configure({
+      resizable: false,
+    }),
+    TableRow,
+    TableHeader,
+    TableCell,
     Placeholder.configure({
       placeholder: placeholderText,
     }),

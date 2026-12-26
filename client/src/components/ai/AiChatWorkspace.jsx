@@ -18,12 +18,47 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
+function AiSkeletonLoader() {
+  return (
+    <div className="rounded-2xl rounded-bl-sm border bg-card p-3.5 space-y-2.5 max-w-[90%] shadow-sm">
+      <div className="flex items-center gap-2 text-[11px] font-medium text-muted-foreground">
+        <Sparkles className="h-3.5 w-3.5 text-[#8BD7D1] animate-pulse" />
+        <span>Generating response...</span>
+      </div>
+      <div className="space-y-2 animate-pulse">
+        <div className="h-2.5 w-5/6 rounded bg-muted" />
+        <div className="h-2.5 w-full rounded bg-muted" />
+        <div className="h-2.5 w-2/3 rounded bg-muted" />
+      </div>
+    </div>
+  );
+}
+
+function formatStreamingPreview(rawText) {
+  if (!rawText) return '';
+  const markerIdx = rawText.indexOf('---NOTEFLOW_PAGE_REVISION_START---');
+  const xmlIdx = rawText.indexOf('<noteflow_page_revision>');
+  const tagIdx =
+    markerIdx !== -1 && xmlIdx !== -1
+      ? Math.min(markerIdx, xmlIdx)
+      : Math.max(markerIdx, xmlIdx);
+  if (tagIdx === -1) return rawText;
+  const before = rawText.slice(0, tagIdx).trim();
+  return before
+    ? `${before}\n\nDrafting updated page content in editor...`
+    : 'Drafting updated page content in editor...';
+}
+
 export function AiChatWorkspace({
   compact = false,
   context = {},
+  getContext = null,
   noteId = null,
   notebookId = null,
   onInsertReply,
+  onPageRevision,
+  newChatSignal = 0,
+  hideToolbarControls = false,
 }) {
   const [conversations, setConversations] = useState([]);
   const [activeConvId, setActiveConvId] = useState(null);
@@ -35,9 +70,11 @@ export function AiChatWorkspace({
   const [isLoadingList, setIsLoadingList] = useState(true);
   const [isLoadingMessages, setIsLoadingMessages] = useState(false);
   const [isSending, setIsSending] = useState(false);
-  const [failedState, setFailedState] = useState(null); // { message, retryable, retryMessageId, content, clientMessageId }
+  const [streamingText, setStreamingText] = useState('');
+  const [failedState, setFailedState] = useState(null);
 
   const messagesEndRef = useRef(null);
+  const prevNewChatSignalRef = useRef(newChatSignal);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -45,7 +82,7 @@ export function AiChatWorkspace({
 
   useEffect(() => {
     scrollToBottom();
-  }, [messages, isSending]);
+  }, [messages, isSending, streamingText]);
 
   const loadConversations = useCallback(async () => {
     setIsLoadingList(true);
@@ -91,8 +128,10 @@ export function AiChatWorkspace({
     };
   }, [activeConvId]);
 
-  const handleNewChat = async () => {
+  const handleNewChat = useCallback(async () => {
+    if (isSending) return;
     setFailedState(null);
+    setStreamingText('');
     try {
       const conv = await aiService.createConversation({
         title: 'New AI Chat',
@@ -109,7 +148,14 @@ export function AiChatWorkspace({
         retryable: false,
       });
     }
-  };
+  }, [compact, isSending, noteId, notebookId]);
+
+  useEffect(() => {
+    if (newChatSignal !== prevNewChatSignalRef.current) {
+      prevNewChatSignalRef.current = newChatSignal;
+      handleNewChat();
+    }
+  }, [newChatSignal, handleNewChat]);
 
   const handleDeleteConversation = async (e, id) => {
     e.stopPropagation();
@@ -135,54 +181,102 @@ export function AiChatWorkspace({
   }) => {
     setIsSending(true);
     setFailedState(null);
+    setStreamingText('');
+
+    const resolvedContext =
+      typeof getContext === 'function' ? getContext() : context;
 
     try {
-      const res = await aiService.sendMessage(convId, {
-        content: text,
-        clientMessageId,
-        retryMessageId,
-        context,
-      });
+      await aiService.streamMessage(
+        convId,
+        {
+          content: text,
+          clientMessageId,
+          retryMessageId,
+          context: resolvedContext,
+        },
+        {
+          onUserSaved: (evt) => {
+            if (!evt?.userMessage) return;
+            setMessages((prev) => {
+              const withoutTemp = prev.filter(
+                (m) =>
+                  m._id !== `temp-${clientMessageId}` &&
+                  m._id !== evt.userMessage._id
+              );
+              return [...withoutTemp, evt.userMessage];
+            });
+          },
+          onChunk: (evt) => {
+            if (evt?.chunk) {
+              setStreamingText((prev) => prev + evt.chunk);
+            }
+          },
+          onDone: (evt) => {
+            setStreamingText('');
+            setMessages((prev) => {
+              const withoutTemp = prev.filter(
+                (m) =>
+                  m._id !== `temp-${clientMessageId}` &&
+                  m._id !== evt.userMessage?._id &&
+                  m._id !== evt.assistantMessage?._id
+              );
+              const next = [...withoutTemp];
+              if (evt.userMessage) next.push(evt.userMessage);
+              if (evt.assistantMessage) next.push(evt.assistantMessage);
+              return next;
+            });
 
-      setMessages((prev) => {
-        const withoutTemp = prev.filter(
-          (m) =>
-            m._id !== `temp-${clientMessageId}` &&
-            m._id !== res.userMessage._id
-        );
-        return [...withoutTemp, res.userMessage, res.assistantMessage];
-      });
+            if (evt.conversation) {
+              setConversations((prev) => {
+                const others = prev.filter(
+                  (c) => c._id !== evt.conversation._id
+                );
+                return [evt.conversation, ...others];
+              });
+            }
 
-      if (res.conversation) {
-        setConversations((prev) => {
-          const others = prev.filter((c) => c._id !== res.conversation._id);
-          return [res.conversation, ...others];
-        });
-      }
+            if (evt.revisedMarkdown && typeof onPageRevision === 'function') {
+              onPageRevision(evt.revisedMarkdown, { action: 'AI Edit' });
+            }
+          },
+          onError: (evt) => {
+            setStreamingText('');
+            if (evt?.userMessage) {
+              setMessages((prev) => {
+                const withoutTemp = prev.filter(
+                  (m) =>
+                    m._id !== `temp-${clientMessageId}` &&
+                    m._id !== evt.userMessage._id
+                );
+                return [...withoutTemp, evt.userMessage];
+              });
+            }
+
+            setFailedState({
+              message:
+                evt?.message || 'AI request failed. Please try again.',
+              retryable: evt?.retryable !== false,
+              convId,
+              content: text,
+              clientMessageId,
+              retryMessageId:
+                evt?.userMessage?._id || retryMessageId || null,
+            });
+          },
+        }
+      );
     } catch (err) {
-      const data = err.response?.data;
-      const savedUserMsg = data?.userMessage;
-      if (savedUserMsg) {
-        setMessages((prev) => {
-          const withoutTemp = prev.filter(
-            (m) =>
-              m._id !== `temp-${clientMessageId}` && m._id !== savedUserMsg._id
-          );
-          return [...withoutTemp, savedUserMsg];
-        });
-      }
-
+      setStreamingText('');
       setFailedState({
         message:
-          data?.message ||
-          (!err.response
-            ? 'Network error reaching AI server. Your message was preserved.'
-            : 'AI request failed. Please try again.'),
-        retryable: data?.retryable !== false,
+          err?.message ||
+          'Network error reaching AI server. Your message was preserved.',
+        retryable: true,
         convId,
         content: text,
         clientMessageId,
-        retryMessageId: savedUserMsg?._id || retryMessageId || null,
+        retryMessageId: retryMessageId || null,
       });
     } finally {
       setIsSending(false);
@@ -214,7 +308,9 @@ export function AiChatWorkspace({
       }
     }
 
-    const clientMessageId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const clientMessageId = `${Date.now()}-${Math.random()
+      .toString(36)
+      .slice(2, 8)}`;
     setMessages((prev) => [
       ...prev,
       {
@@ -248,6 +344,9 @@ export function AiChatWorkspace({
       )
     : conversations;
 
+  const activeContext =
+    typeof getContext === 'function' ? getContext() : context;
+
   return (
     <div className="flex h-full min-h-0 overflow-hidden">
       {/* Left History Sidebar (Standalone mode) */}
@@ -256,6 +355,7 @@ export function AiChatWorkspace({
           <Button
             size="sm"
             onClick={handleNewChat}
+            disabled={isSending}
             className="w-full bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
           >
             <Plus className="h-4 w-4 text-[#8BD7D1]" />
@@ -315,46 +415,53 @@ export function AiChatWorkspace({
 
       {/* Main Chat Column */}
       <div className="flex flex-1 flex-col min-w-0 min-h-0">
-        {/* Compact Controls Bar (Editor Panel & Mobile) */}
-        {(compact || true) && (
-          <div
-            className={cn(
-              'flex items-center justify-between gap-2 border-b px-3 py-2 bg-card/30',
-              !compact && 'md:hidden'
-            )}
-          >
+        {/* Compact Controls Bar */}
+        <div
+          className={cn(
+            'flex items-center justify-between gap-2 border-b px-3 py-1.5 bg-card/30 shrink-0',
+            !compact && 'md:hidden'
+          )}
+        >
+          {!hideToolbarControls ? (
             <Button
               type="button"
               size="sm"
               variant="outline"
               onClick={handleNewChat}
+              disabled={isSending}
               className="h-7 px-2.5 text-xs"
             >
               <Plus className="h-3.5 w-3.5 text-[#8BD7D1]" />
               New Chat
             </Button>
+          ) : (
+            <span className="text-[11px] text-muted-foreground truncate">
+              {activeContext?.pageTitle
+                ? `Context: ${activeContext.pageTitle}`
+                : 'Page context active'}
+            </span>
+          )}
 
-            <button
-              type="button"
-              onClick={() => setShowHistory((v) => !v)}
-              className={cn(
-                'inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors',
-                showHistory
-                  ? 'bg-[#CAEDDE]/60 text-[#414A50] dark:bg-[#414A50] dark:text-[#CAEDDE]'
-                  : 'text-muted-foreground hover:bg-secondary'
-              )}
-            >
-              <History className="h-3.5 w-3.5" />
-              History ({conversations.length})
-            </button>
-          </div>
-        )}
+          <button
+            type="button"
+            onClick={() => setShowHistory((v) => !v)}
+            className={cn(
+              'inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors shrink-0',
+              showHistory
+                ? 'bg-[#CAEDDE]/60 text-[#414A50] dark:bg-[#414A50] dark:text-[#CAEDDE]'
+                : 'text-muted-foreground hover:bg-secondary'
+            )}
+          >
+            <History className="h-3.5 w-3.5" />
+            History ({conversations.length})
+          </button>
+        </div>
 
-        {/* Collapsible History Drawer for Compact / Mobile */}
-        {showHistory && (compact || true) && (
+        {/* Collapsible History Drawer */}
+        {showHistory && (
           <div
             className={cn(
-              'border-b bg-card/60 p-2.5 space-y-2 max-h-52 overflow-y-auto animate-fade-in',
+              'border-b bg-card/60 p-2.5 space-y-2 max-h-52 overflow-y-auto animate-fade-in shrink-0',
               !compact && 'md:hidden'
             )}
           >
@@ -410,7 +517,7 @@ export function AiChatWorkspace({
             <div className="flex h-32 items-center justify-center">
               <Loader2 className="h-5 w-5 animate-spin text-[#8BD7D1]" />
             </div>
-          ) : messages.length === 0 ? (
+          ) : messages.length === 0 && !isSending ? (
             <div className="flex h-full flex-col items-center justify-center text-center px-4 py-8 space-y-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#CAEDDE]/50 dark:bg-[#414A50] text-[#414A50] dark:text-[#8BD7D1]">
                 <Sparkles className="h-5 w-5" />
@@ -418,8 +525,8 @@ export function AiChatWorkspace({
               <div className="space-y-1 max-w-xs">
                 <p className="text-xs font-semibold">Ask NoteFlow AI anything</p>
                 <p className="text-[11px] text-muted-foreground">
-                  {context?.pageTitle
-                    ? `Context loaded for "${context.pageTitle}". Ask questions, generate study quizzes, or brainstorm.`
+                  {activeContext?.pageTitle
+                    ? `Context loaded for "${activeContext.pageTitle}". Ask questions or request edits directly on your page.`
                     : 'Ask about your coursework, study strategies, or draft structured notes.'}
                 </p>
               </div>
@@ -447,7 +554,9 @@ export function AiChatWorkspace({
                   <div className="flex items-center gap-1 px-1">
                     <button
                       type="button"
-                      onClick={() => navigator.clipboard?.writeText(msg.content)}
+                      onClick={() =>
+                        navigator.clipboard?.writeText(msg.content)
+                      }
                       className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] text-muted-foreground hover:bg-secondary hover:text-foreground"
                     >
                       <Copy className="h-2.5 w-2.5" />
@@ -469,12 +578,16 @@ export function AiChatWorkspace({
             ))
           )}
 
-          {isSending && (
-            <div className="flex items-center gap-2 text-xs text-muted-foreground px-1">
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#8BD7D1]" />
-              <span>NoteFlow AI is thinking...</span>
-            </div>
-          )}
+          {isSending &&
+            (streamingText ? (
+              <div className="flex flex-col items-start gap-1">
+                <div className="max-w-[90%] rounded-2xl rounded-bl-sm border bg-card px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap text-card-foreground shadow-sm">
+                  {formatStreamingPreview(streamingText)}
+                </div>
+              </div>
+            ) : (
+              <AiSkeletonLoader />
+            ))}
 
           {failedState && (
             <div className="rounded-xl border border-destructive/40 bg-destructive/10 p-3 space-y-2 animate-fade-in">
@@ -509,7 +622,11 @@ export function AiChatWorkspace({
           <Input
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Ask NoteFlow AI..."
+            placeholder={
+              activeContext?.pageTitle
+                ? `Ask or edit "${activeContext.pageTitle}"...`
+                : 'Ask NoteFlow AI...'
+            }
             disabled={isSending}
             className="h-9 text-xs"
           />
@@ -520,7 +637,11 @@ export function AiChatWorkspace({
             className="h-9 w-9 shrink-0 bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
             aria-label="Send message"
           >
-            <Send className="h-3.5 w-3.5" />
+            {isSending ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Send className="h-3.5 w-3.5" />
+            )}
           </Button>
         </form>
       </div>

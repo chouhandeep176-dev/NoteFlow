@@ -7,6 +7,8 @@ import {
   getConversationMessages,
   listConversations,
   sendConversationMessage,
+  streamConversationMessage,
+  streamQuickAction,
 } from '../controllers/aiController.js';
 import { requireAuth } from '../middleware/authMiddleware.js';
 
@@ -20,6 +22,8 @@ router.post('/conversations', createConversation);
 router.get('/conversations/:id', getConversationMessages);
 router.delete('/conversations/:id', deleteConversation);
 router.post('/conversations/:id/messages', sendConversationMessage);
+router.post('/conversations/:id/messages/stream', streamConversationMessage);
 router.post('/quick-action', executeQuickAction);
+router.post('/quick-action/stream', streamQuickAction);
 
 export default router;

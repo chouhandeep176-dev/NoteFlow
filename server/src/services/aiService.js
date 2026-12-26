@@ -1,27 +1,25 @@
-import { getOpenAIClient } from '../config/openai.js';
+import { getGroqClient, getGroqModel } from '../config/groq.js';
 
 const QUICK_ACTION_INSTRUCTIONS = {
-  'Enlarge Content':
-    'Expand and elaborate on the provided study notes with deeper academic explanations, relevant examples, and clear structure.',
   'Expand Content':
-    'Expand the provided notes with additional supporting details, examples, and clear explanations while keeping the original meaning.',
+    'Expand the entire note page with deeper academic explanations, concrete examples, and clear subsections while preserving existing formatting and code blocks.',
   'Make Professional':
-    'Rewrite the provided text in a polished, formal, academic tone with clear transitions and precise vocabulary.',
+    'Rewrite the entire note page in a polished, formal, academic tone with clear transitions, precise vocabulary, and preserved code blocks.',
   'Fix Grammar':
-    'Fix all grammar, spelling, and punctuation errors while preserving the original meaning and structure.',
+    'Fix all grammar, spelling, and punctuation errors across the entire page while preserving its exact structure, headings, lists, tables, and code blocks.',
   Summarize:
-    'Summarize the provided content into concise, high-yield study takeaways and key bullet points.',
-  Simplify:
-    'Simplify the explanation so it is easy to understand for a student encountering the concept for the first time.',
+    'Summarize the active page into concise, high-yield study takeaways, key definitions, and structured bullet points.',
   'Simplify Explanation':
-    'Simplify the explanation so it is easy to understand for a student encountering the concept for the first time.',
+    'Simplify the explanations on this page so any student can understand the concepts easily, keeping code blocks and key terms intact.',
   'Convert to Bullet Points':
-    'Convert the provided content into a clean, hierarchical bulleted list of key points.',
+    'Reorganize the page content into clean, hierarchical bullet points while preserving code blocks and headings.',
   'Improve Writing':
-    'Improve clarity, flow, and readability while preserving all technical details.',
+    'Improve clarity, flow, organization, and readability of the entire page while preserving headings, lists, tables, and code blocks.',
+  Translate:
+    'Translate the explanatory prose of this page into clear, natural English (or if already in English, into clean Spanish with technical terms preserved) while keeping code blocks intact.',
 };
 
-function mapOpenAIError(error) {
+function mapGroqError(error) {
   const status = error?.status || error?.response?.status;
   const code = error?.code || error?.error?.code;
   const type = error?.type || error?.error?.type;
@@ -33,7 +31,7 @@ function mapOpenAIError(error) {
     status === 402
   ) {
     const err = new Error(
-      'OpenAI API credits are exhausted (0 balance). Please add credits to your OpenAI account or update OPENAI_API_KEY on Render.'
+      'Groq API usage quota reached. Please check your Groq console billing or limits.'
     );
     err.statusCode = 402;
     err.errorCode = 'QUOTA_EXCEEDED';
@@ -43,7 +41,7 @@ function mapOpenAIError(error) {
 
   if (status === 429) {
     const err = new Error(
-      'AI rate limit reached. Please wait a moment and try again.'
+      'Groq rate limit reached. Please wait a few seconds and retry.'
     );
     err.statusCode = 429;
     err.errorCode = 'RATE_LIMITED';
@@ -53,7 +51,7 @@ function mapOpenAIError(error) {
 
   if (status === 401 || status === 403) {
     const err = new Error(
-      'AI service authentication failed. Please verify the server OpenAI API key.'
+      'Groq API authentication failed. Please verify GROQ_API_KEY on the server.'
     );
     err.statusCode = 502;
     err.errorCode = 'AI_AUTH_ERROR';
@@ -62,7 +60,7 @@ function mapOpenAIError(error) {
   }
 
   const err = new Error(
-    error?.message || 'AI service is temporarily unavailable. Please try again.'
+    error?.message || 'Groq AI service is temporarily unavailable. Please retry.'
   );
   err.statusCode = 503;
   err.errorCode = 'AI_UNAVAILABLE';
@@ -70,34 +68,147 @@ function mapOpenAIError(error) {
   return err;
 }
 
-function buildSystemPrompt({ notebookTitle, pageTitle, pageText }) {
+function buildSystemPrompt({ notebookTitle, pageTitle, pageContent }) {
   let prompt =
-    'You are NoteFlow AI, a helpful, knowledgeable study assistant built into NoteFlow — an AI-powered student notes management workspace. ' +
-    'NoteFlow organizes work into Notebooks, multi-page slide-style Note Pages, ready-made & custom Templates, Pinned notebooks, Trash, and Archive. ' +
-    'Help students understand concepts, answer questions, draft outlines, quiz themselves, and refine study notes clearly and concisely.';
+    'You are NoteFlow AI, a context-aware study assistant and note editor built into NoteFlow. ' +
+    'NoteFlow organizes student notes into Notebooks and multi-page Note Pages with rich formatting, tables, and syntax-highlighted code blocks.\n\n' +
+    'Behavior Rules:\n' +
+    '1. If the user asks a general question or asks for an explanation/quiz/advice, answer clearly in Markdown without wrapping in revision tags.\n' +
+    '2. If the user asks to edit, organize, rewrite, expand, fix, format, or revise the active page, first write one brief sentence describing the improvement, then output the COMPLETE revised page in clean Markdown (preserving headings, lists, tables, and fenced ```language code blocks) between these exact markers on their own lines:\n' +
+    '---NOTEFLOW_PAGE_REVISION_START---\n...complete revised markdown...\n---NOTEFLOW_PAGE_REVISION_END---';
 
-  if (notebookTitle || pageTitle || pageText) {
-    prompt += '\n\nCurrent Workspace Context:';
-    if (notebookTitle) prompt += `\n- Notebook: "${notebookTitle}"`;
-    if (pageTitle) prompt += `\n- Active Page: "${pageTitle}"`;
-    if (pageText) {
-      const clipped = pageText.slice(0, 4000);
-      prompt += `\n- Active Page Content:\n"""\n${clipped}\n"""`;
+  if (notebookTitle || pageTitle || pageContent) {
+    prompt += '\n\nActive Page Context (use this as your primary source):';
+    if (notebookTitle) prompt += `\n- Notebook Title: "${notebookTitle}"`;
+    if (pageTitle) prompt += `\n- Page Title: "${pageTitle}"`;
+    if (pageContent) {
+      prompt += `\n- Full Active Page Content:\n"""\n${pageContent.slice(0, 8000)}\n"""`;
     }
   }
 
   return prompt;
 }
 
+export function extractPageRevision(rawText) {
+  if (!rawText) return { chatText: '', revisedMarkdown: null };
+
+  const markerMatch = rawText.match(
+    /---NOTEFLOW_PAGE_REVISION_START---([\s\S]*?)---NOTEFLOW_PAGE_REVISION_END---/i
+  );
+  const xmlMatch = rawText.match(
+    /<noteflow_page_revision>([\s\S]*?)<\/noteflow_page_revision>/i
+  );
+  const match = markerMatch || xmlMatch;
+
+  if (!match) {
+    return { chatText: rawText.trim(), revisedMarkdown: null };
+  }
+
+  const revisedMarkdown = match[1].trim();
+  const stripped = rawText
+    .replace(
+      /---NOTEFLOW_PAGE_REVISION_START---[\s\S]*?---NOTEFLOW_PAGE_REVISION_END---/i,
+      ''
+    )
+    .replace(/<noteflow_page_revision>[\s\S]*?<\/noteflow_page_revision>/i, '')
+    .trim();
+
+  return {
+    chatText:
+      stripped ||
+      'I have prepared a revised version of your page. Review it in the editor and click Apply or Reject.',
+    revisedMarkdown,
+  };
+}
+
+async function callGroqCompletion({
+  groq,
+  messages,
+  temperature,
+  maxTokens,
+  onDelta,
+  emptyErrorMessage,
+}) {
+  const primaryModel = getGroqModel();
+  const fallbacks = ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b'];
+  const modelsToTry = [
+    primaryModel,
+    ...fallbacks.filter((m) => m !== primaryModel),
+  ];
+
+  for (let i = 0; i < modelsToTry.length; i++) {
+    const model = modelsToTry[i];
+    let emitted = false;
+    try {
+      if (onDelta) {
+        const stream = await groq.chat.completions.create({
+          model,
+          temperature,
+          max_tokens: maxTokens,
+          stream: true,
+          messages,
+        });
+
+        let fullText = '';
+        for await (const part of stream) {
+          const delta = part.choices?.[0]?.delta?.content || '';
+          if (delta) {
+            emitted = true;
+            fullText += delta;
+            onDelta(delta);
+          }
+        }
+
+        if (!fullText.trim()) {
+          const err = new Error(emptyErrorMessage);
+          err.statusCode = 502;
+          err.retryable = true;
+          throw err;
+        }
+
+        return fullText.trim();
+      }
+
+      const completion = await groq.chat.completions.create({
+        model,
+        temperature,
+        max_tokens: maxTokens,
+        messages,
+      });
+
+      const reply = completion.choices[0]?.message?.content?.trim();
+      if (!reply) {
+        const err = new Error(emptyErrorMessage);
+        err.statusCode = 502;
+        err.retryable = true;
+        throw err;
+      }
+      return reply;
+    } catch (error) {
+      const msg = String(error?.message || '');
+      const isFallbackable =
+        !emitted &&
+        i < modelsToTry.length - 1 &&
+        (msg.includes('Tool choice is none') || error?.status === 404);
+      if (isFallbackable) {
+        continue;
+      }
+      if (error.statusCode) throw error;
+      throw mapGroqError(error);
+    }
+  }
+}
+
 export async function generateChatReply({
   history = [],
   userMessage,
   context = {},
+  onDelta,
 }) {
-  const openai = getOpenAIClient();
-  if (!openai) {
+  const groq = getGroqClient();
+  if (!groq) {
     const err = new Error(
-      'OpenAI API key is not configured on the server. Add OPENAI_API_KEY to server/.env.'
+      'GROQ_API_KEY is not configured on the server. Add it to server/.env.'
     );
     err.statusCode = 503;
     err.errorCode = 'AI_NOT_CONFIGURED';
@@ -105,36 +216,25 @@ export async function generateChatReply({
     throw err;
   }
 
-  const recentHistory = history.slice(-16).map((m) => ({
+  const recentHistory = history.slice(-14).map((m) => ({
     role: m.role === 'assistant' ? 'assistant' : 'user',
     content: m.content,
   }));
 
-  try {
-    const completion = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
-      temperature: 0.6,
-      max_tokens: 900,
-      messages: [
-        { role: 'system', content: buildSystemPrompt(context) },
-        ...recentHistory,
-        { role: 'user', content: userMessage },
-      ],
-    });
+  const messages = [
+    { role: 'system', content: buildSystemPrompt(context) },
+    ...recentHistory,
+    { role: 'user', content: userMessage },
+  ];
 
-    const reply = completion.choices[0]?.message?.content?.trim();
-    if (!reply) {
-      const err = new Error('AI returned an empty response. Please retry.');
-      err.statusCode = 502;
-      err.retryable = true;
-      throw err;
-    }
-
-    return reply;
-  } catch (error) {
-    if (error.statusCode) throw error;
-    throw mapOpenAIError(error);
-  }
+  return callGroqCompletion({
+    groq,
+    messages,
+    temperature: 0.5,
+    maxTokens: 2048,
+    onDelta,
+    emptyErrorMessage: 'Groq returned an empty response. Please retry.',
+  });
 }
 
 export async function runQuickAction({
@@ -142,11 +242,12 @@ export async function runQuickAction({
   content,
   pageTitle = '',
   notebookTitle = '',
+  onDelta,
 }) {
-  const openai = getOpenAIClient();
-  if (!openai) {
+  const groq = getGroqClient();
+  if (!groq) {
     const err = new Error(
-      'OpenAI API key is not configured on the server. Add OPENAI_API_KEY to server/.env.'
+      'GROQ_API_KEY is not configured on the server. Add it to server/.env.'
     );
     err.statusCode = 503;
     err.errorCode = 'AI_NOT_CONFIGURED';
@@ -156,39 +257,26 @@ export async function runQuickAction({
 
   const instruction =
     QUICK_ACTION_INSTRUCTIONS[action] ||
-    `Apply the requested transformation "${action}" to the provided study notes.`;
+    `Apply the requested transformation "${action}" to the entire page content.`;
 
-  try {
-    const completion = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
-      temperature: 0.4,
-      max_tokens: 1200,
-      messages: [
-        {
-          role: 'system',
-          content:
-            'You are NoteFlow AI editor assistant. Return ONLY clean semantic HTML suitable for a TipTap rich-text editor (using <h2>, <h3>, <p>, <ul>, <li>, <strong>, <em>, <code>, <blockquote>). Do NOT wrap output in markdown code fences.',
-        },
-        {
-          role: 'user',
-          content: `Notebook: "${notebookTitle}"\nPage: "${pageTitle}"\nAction: ${action}\nInstruction: ${instruction}\n\nContent to transform:\n"""\n${content.slice(0, 6000)}\n"""`,
-        },
-      ],
-    });
+  const messages = [
+    {
+      role: 'system',
+      content:
+        'You are NoteFlow AI editor assistant. Return ONLY clean Markdown representing the revised page (preserving headings #, lists, tables, and fenced ```language code blocks). Do NOT include conversational preamble.',
+    },
+    {
+      role: 'user',
+      content: `Notebook: "${notebookTitle}"\nPage Title: "${pageTitle}"\nQuick Action: ${action}\nInstruction: ${instruction}\n\nFull Active Page Content:\n"""\n${content.slice(0, 8000)}\n"""`,
+    },
+  ];
 
-    let html = completion.choices[0]?.message?.content?.trim() || '';
-    html = html.replace(/^```html\s*/i, '').replace(/^```\s*/i, '').replace(/```\s*$/i, '').trim();
-
-    if (!html) {
-      const err = new Error('AI returned an empty transformation. Please retry.');
-      err.statusCode = 502;
-      err.retryable = true;
-      throw err;
-    }
-
-    return html;
-  } catch (error) {
-    if (error.statusCode) throw error;
-    throw mapOpenAIError(error);
-  }
+  return callGroqCompletion({
+    groq,
+    messages,
+    temperature: 0.35,
+    maxTokens: 2400,
+    onDelta,
+    emptyErrorMessage: 'Groq returned an empty transformation. Please retry.',
+  });
 }

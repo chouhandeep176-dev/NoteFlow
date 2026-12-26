@@ -1,8 +1,12 @@
 import { z } from 'zod';
 import { AIConversation, AIMessage } from '../models/index.js';
-import { getOpenAIClient } from '../config/openai.js';
+import { getGroqClient, getGroqModel } from '../config/groq.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
-import { generateChatReply, runQuickAction } from '../services/aiService.js';
+import {
+  extractPageRevision,
+  generateChatReply,
+  runQuickAction,
+} from '../services/aiService.js';
 
 const createConversationSchema = z.object({
   title: z.string().trim().min(1).max(160).optional().default('New AI Chat'),
@@ -18,14 +22,19 @@ const sendMessageSchema = z.object({
     .object({
       notebookTitle: z.string().max(200).optional(),
       pageTitle: z.string().max(200).optional(),
-      pageText: z.string().max(8000).optional(),
+      pageContent: z.string().max(12000).optional(),
+      pageText: z.string().max(12000).optional(),
     })
     .optional(),
 });
 
 const quickActionSchema = z.object({
   action: z.string().trim().min(1, 'Action is required').max(100),
-  content: z.string().trim().min(1, 'Select some text or add content to the page first.').max(10000),
+  content: z
+    .string()
+    .trim()
+    .min(1, 'Add some content to the active page first.')
+    .max(12000),
   pageTitle: z.string().trim().max(200).optional().default(''),
   notebookTitle: z.string().trim().max(200).optional().default(''),
 });
@@ -34,7 +43,9 @@ export const getAiStatus = (req, res) => {
   res.status(200).json({
     success: true,
     data: {
-      ready: Boolean(getOpenAIClient()),
+      ready: Boolean(getGroqClient()),
+      provider: 'groq',
+      model: getGroqModel(),
       userId: req.user._id.toString(),
     },
   });
@@ -137,6 +148,44 @@ export const deleteConversation = asyncHandler(async (req, res) => {
   });
 });
 
+async function resolveOrSaveUserMessage({
+  conversationId,
+  userId,
+  content,
+  clientMessageId,
+  retryMessageId,
+}) {
+  let userMessage = null;
+  if (retryMessageId) {
+    userMessage = await AIMessage.findOne({
+      _id: retryMessageId,
+      conversationId,
+      userId,
+      role: 'user',
+    });
+  }
+  if (!userMessage && clientMessageId) {
+    userMessage = await AIMessage.findOne({
+      conversationId,
+      userId,
+      clientMessageId,
+      role: 'user',
+    });
+  }
+
+  if (!userMessage) {
+    userMessage = await AIMessage.create({
+      conversationId,
+      userId,
+      role: 'user',
+      content,
+      clientMessageId: clientMessageId || null,
+    });
+  }
+
+  return userMessage;
+}
+
 export const sendConversationMessage = asyncHandler(async (req, res) => {
   const parsed = sendMessageSchema.safeParse(req.body);
   if (!parsed.success) {
@@ -159,37 +208,14 @@ export const sendConversationMessage = asyncHandler(async (req, res) => {
   }
 
   const { content, clientMessageId, retryMessageId, context } = parsed.data;
+  const userMessage = await resolveOrSaveUserMessage({
+    conversationId: conversation._id,
+    userId: req.user._id,
+    content,
+    clientMessageId,
+    retryMessageId,
+  });
 
-  // Prevent duplicate user messages on retry
-  let userMessage = null;
-  if (retryMessageId) {
-    userMessage = await AIMessage.findOne({
-      _id: retryMessageId,
-      conversationId: conversation._id,
-      userId: req.user._id,
-      role: 'user',
-    });
-  }
-  if (!userMessage && clientMessageId) {
-    userMessage = await AIMessage.findOne({
-      conversationId: conversation._id,
-      userId: req.user._id,
-      clientMessageId,
-      role: 'user',
-    });
-  }
-
-  if (!userMessage) {
-    userMessage = await AIMessage.create({
-      conversationId: conversation._id,
-      userId: req.user._id,
-      role: 'user',
-      content,
-      clientMessageId: clientMessageId || null,
-    });
-  }
-
-  // Fetch prior history excluding the current user message
   const history = await AIMessage.find({
     conversationId: conversation._id,
     userId: req.user._id,
@@ -198,12 +224,16 @@ export const sendConversationMessage = asyncHandler(async (req, res) => {
     .sort({ createdAt: 1 })
     .lean();
 
-  let assistantText;
+  let rawReply;
   try {
-    assistantText = await generateChatReply({
+    rawReply = await generateChatReply({
       history,
       userMessage: userMessage.content,
-      context: context || {},
+      context: {
+        notebookTitle: context?.notebookTitle || '',
+        pageTitle: context?.pageTitle || '',
+        pageContent: context?.pageContent || context?.pageText || '',
+      },
     });
   } catch (aiErr) {
     return res.status(aiErr.statusCode || 503).json({
@@ -215,11 +245,13 @@ export const sendConversationMessage = asyncHandler(async (req, res) => {
     });
   }
 
+  const { chatText, revisedMarkdown } = extractPageRevision(rawReply);
+
   const assistantMessage = await AIMessage.create({
     conversationId: conversation._id,
     userId: req.user._id,
     role: 'assistant',
-    content: assistantText,
+    content: chatText,
   });
 
   if (conversation.title === 'New AI Chat' && history.length === 0) {
@@ -236,7 +268,107 @@ export const sendConversationMessage = asyncHandler(async (req, res) => {
     conversation,
     userMessage,
     assistantMessage,
+    revisedMarkdown,
   });
+});
+
+export const streamConversationMessage = asyncHandler(async (req, res) => {
+  const parsed = sendMessageSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: parsed.error.issues[0]?.message || 'Invalid message.',
+    });
+  }
+
+  const conversation = await AIConversation.findOne({
+    _id: req.params.id,
+    userId: req.user._id,
+  });
+
+  if (!conversation) {
+    return res.status(404).json({
+      success: false,
+      message: 'Conversation not found.',
+    });
+  }
+
+  const { content, clientMessageId, retryMessageId, context } = parsed.data;
+  const userMessage = await resolveOrSaveUserMessage({
+    conversationId: conversation._id,
+    userId: req.user._id,
+    content,
+    clientMessageId,
+    retryMessageId,
+  });
+
+  const history = await AIMessage.find({
+    conversationId: conversation._id,
+    userId: req.user._id,
+    _id: { $ne: userMessage._id },
+  })
+    .sort({ createdAt: 1 })
+    .lean();
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  const sendEvent = (payload) => {
+    res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  };
+
+  sendEvent({ type: 'user_saved', userMessage });
+
+  try {
+    const rawReply = await generateChatReply({
+      history,
+      userMessage: userMessage.content,
+      context: {
+        notebookTitle: context?.notebookTitle || '',
+        pageTitle: context?.pageTitle || '',
+        pageContent: context?.pageContent || context?.pageText || '',
+      },
+      onDelta: (delta) => sendEvent({ type: 'chunk', delta }),
+    });
+
+    const { chatText, revisedMarkdown } = extractPageRevision(rawReply);
+
+    const assistantMessage = await AIMessage.create({
+      conversationId: conversation._id,
+      userId: req.user._id,
+      role: 'assistant',
+      content: chatText,
+    });
+
+    if (conversation.title === 'New AI Chat' && history.length === 0) {
+      conversation.title =
+        userMessage.content.length > 52
+          ? `${userMessage.content.slice(0, 52)}...`
+          : userMessage.content;
+    }
+    conversation.lastMessageAt = new Date();
+    await conversation.save();
+
+    sendEvent({
+      type: 'done',
+      conversation,
+      userMessage,
+      assistantMessage,
+      revisedMarkdown,
+    });
+    res.end();
+  } catch (aiErr) {
+    sendEvent({
+      type: 'error',
+      message: aiErr.message,
+      errorCode: aiErr.errorCode || 'AI_ERROR',
+      retryable: aiErr.retryable !== false,
+      userMessage,
+    });
+    res.end();
+  }
 });
 
 export const executeQuickAction = asyncHandler(async (req, res) => {
@@ -249,11 +381,11 @@ export const executeQuickAction = asyncHandler(async (req, res) => {
   }
 
   try {
-    const html = await runQuickAction(parsed.data);
+    const markdown = await runQuickAction(parsed.data);
     return res.status(200).json({
       success: true,
       action: parsed.data.action,
-      html,
+      markdown,
     });
   } catch (aiErr) {
     return res.status(aiErr.statusCode || 503).json({
@@ -262,5 +394,46 @@ export const executeQuickAction = asyncHandler(async (req, res) => {
       errorCode: aiErr.errorCode || 'AI_ERROR',
       retryable: aiErr.retryable !== false,
     });
+  }
+});
+
+export const streamQuickAction = asyncHandler(async (req, res) => {
+  const parsed = quickActionSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      message: parsed.error.issues[0]?.message || 'Invalid quick action request.',
+    });
+  }
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  const sendEvent = (payload) => {
+    res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  };
+
+  try {
+    const markdown = await runQuickAction({
+      ...parsed.data,
+      onDelta: (delta) => sendEvent({ type: 'chunk', delta }),
+    });
+
+    sendEvent({
+      type: 'done',
+      action: parsed.data.action,
+      markdown,
+    });
+    res.end();
+  } catch (aiErr) {
+    sendEvent({
+      type: 'error',
+      message: aiErr.message,
+      errorCode: aiErr.errorCode || 'AI_ERROR',
+      retryable: aiErr.retryable !== false,
+    });
+    res.end();
   }
 });

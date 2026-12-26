@@ -1,4 +1,4 @@
-import { getOpenAIClient } from '../config/openai.js';
+import { getGroqClient, getGroqModel } from '../config/groq.js';
 
 function textNode(text, marks) {
   const node = { type: 'text', text };
@@ -180,14 +180,14 @@ export async function generateAiTipTapDoc({ notebookTitle, prompt }) {
     ],
   };
 
-  const openai = getOpenAIClient();
-  if (!openai) {
+  const groq = getGroqClient();
+  if (!groq) {
     return fallbackDoc;
   }
 
   try {
-    const completion = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
+    const completion = await groq.chat.completions.create({
+      model: getGroqModel(),
       temperature: 0.4,
       response_format: { type: 'json_object' },
       messages: [

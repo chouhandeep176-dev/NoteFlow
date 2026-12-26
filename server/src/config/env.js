@@ -12,6 +12,8 @@ export const env = {
     process.env.JWT_SECRET ||
     'dev-refresh-secret-change-in-production',
   OPENAI_API_KEY: process.env.OPENAI_API_KEY || '',
+  GROQ_API_KEY: process.env.GROQ_API_KEY || '',
+  GROQ_MODEL: process.env.GROQ_MODEL || 'llama-3.3-70b-versatile',
   CLIENT_URL: stripTrailingSlash(process.env.CLIENT_URL || 'http://localhost:5173'),
   SERVER_URL: stripTrailingSlash(process.env.SERVER_URL || 'http://localhost:5000'),
 

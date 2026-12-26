@@ -30,6 +30,7 @@ import {
   X,
 } from 'lucide-react';
 import { getTipTapExtensions } from '@/lib/tiptap';
+import { markdownToHtml, tiptapJsonToMarkdown } from '@/lib/markdown';
 import { notebookService } from '@/services/notebookService';
 import { aiService } from '@/services/aiService';
 import { useAppStore } from '@/store/useAppStore';
@@ -39,13 +40,14 @@ import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
 const AI_QUICK_ACTIONS = [
-  'Enlarge Content',
+  'Expand Content',
   'Make Professional',
   'Fix Grammar',
   'Summarize',
-  'Simplify',
-  'Expand Content',
+  'Simplify Explanation',
   'Convert to Bullet Points',
+  'Improve Writing',
+  'Translate',
 ];
 
 function ToolbarButton({ active, onClick, icon: Icon, label }) {
@@ -94,10 +96,13 @@ export function NoteEditorPage() {
   const [rightWidth, setRightWidth] = useState(340);
   const dragStateRef = useRef(null);
 
-  // AI Panel Tabs & Quick Actions State
+  // AI Panel Tabs, Streaming Quick Actions & Central Revision Preview
   const [aiTab, setAiTab] = useState('chat'); // 'chat' | 'quick'
-  const [aiPreview, setAiPreview] = useState(null); // { action, html, selectionRange }
+  const [newChatSignal, setNewChatSignal] = useState(0);
+  const [pendingRevision, setPendingRevision] = useState(null); // { label, markdown, html }
+  const originalDocRef = useRef(null);
   const [isRunningAction, setIsRunningAction] = useState(false);
+  const [actionStreamChars, setActionStreamChars] = useState(0);
   const [quickActionError, setQuickActionError] = useState(null); // { action, message, retryable }
 
   const editor = useEditor({
@@ -163,8 +168,10 @@ export function NoteEditorPage() {
 
       setIsLoading(true);
       setError('');
-      setAiPreview(null);
+      setPendingRevision(null);
+      originalDocRef.current = null;
       setQuickActionError(null);
+      if (editor) editor.setEditable(true);
       try {
         const res = await notebookService.getPageById(pageId);
         if (!active) return;
@@ -240,82 +247,111 @@ export function NoteEditorPage() {
     }
   };
 
+  const getActivePageContext = () => ({
+    notebookTitle: notebookData?.title || '',
+    pageTitle: currentTitle || '',
+    pageContent: editor ? tiptapJsonToMarkdown(editor.getJSON()) : '',
+  });
+
+  const handleReceivePageRevision = (markdown, meta = {}) => {
+    if (!editor || !markdown) return;
+    if (!originalDocRef.current) {
+      originalDocRef.current = editor.getJSON();
+    }
+    const html = markdownToHtml(markdown);
+    editor.setEditable(false);
+    editor.commands.setContent(html, false);
+    setPendingRevision({
+      label: meta.action || 'AI Revision',
+      markdown,
+      html,
+    });
+    setSaveStatus('Previewing AI revision');
+  };
+
+  const handleApplyRevision = async () => {
+    if (!editor || !pendingRevision) return;
+    editor.setEditable(true);
+    setPendingRevision(null);
+    originalDocRef.current = null;
+    await handleSavePage();
+  };
+
+  const handleRejectRevision = () => {
+    if (!editor) return;
+    if (originalDocRef.current) {
+      editor.commands.setContent(originalDocRef.current, false);
+    }
+    editor.setEditable(true);
+    setPendingRevision(null);
+    originalDocRef.current = null;
+    setSaveStatus('Saved');
+  };
+
   const runQuickAction = async (actionLabel) => {
     if (!editor || isRunningAction) return;
 
-    const { from, to, empty } = editor.state.selection;
-    const selectedText = empty ? '' : editor.state.doc.textBetween(from, to, '\n');
-    const targetContent = selectedText.trim() || editor.getText().trim();
+    const ctx = getActivePageContext();
+    const targetContent = ctx.pageContent.trim() || editor.getText().trim();
 
     if (!targetContent) {
       setQuickActionError({
         action: actionLabel,
-        message: 'Add some text to the page or highlight a section first.',
+        message: 'Add some content to the current page first.',
         retryable: false,
       });
       return;
     }
 
     setIsRunningAction(true);
+    setActionStreamChars(0);
     setQuickActionError(null);
-    setAiPreview(null);
 
     try {
-      const res = await aiService.runQuickAction({
-        action: actionLabel,
-        content: targetContent,
-        pageTitle: currentTitle,
-        notebookTitle: notebookData?.title || '',
-      });
-      setAiPreview({
-        action: actionLabel,
-        html: res.html,
-        selectionRange: empty ? null : { from, to },
-      });
+      await aiService.streamQuickAction(
+        {
+          action: actionLabel,
+          content: targetContent,
+          pageTitle: ctx.pageTitle,
+          notebookTitle: ctx.notebookTitle,
+        },
+        {
+          onChunk: (evt) => {
+            if (evt?.chunk) {
+              setActionStreamChars((c) => c + evt.chunk.length);
+            }
+          },
+          onDone: (evt) => {
+            if (evt?.markdown) {
+              handleReceivePageRevision(evt.markdown, { action: actionLabel });
+            }
+          },
+          onError: (evt) => {
+            setQuickActionError({
+              action: actionLabel,
+              message:
+                evt?.message || 'Quick action failed. Please try again.',
+              retryable: evt?.retryable !== false,
+            });
+          },
+        }
+      );
     } catch (err) {
-      const data = err.response?.data;
       setQuickActionError({
         action: actionLabel,
-        message:
-          data?.message ||
-          (!err.response
-            ? 'Network error reaching AI server.'
-            : 'Quick action failed. Please try again.'),
-        retryable: data?.retryable !== false,
+        message: err?.message || 'Network error reaching AI server.',
+        retryable: true,
       });
     } finally {
       setIsRunningAction(false);
     }
   };
 
-  const applyPreview = (mode) => {
-    if (!editor || !aiPreview) return;
-    if (mode === 'replace') {
-      if (aiPreview.selectionRange) {
-        editor
-          .chain()
-          .focus()
-          .insertContentAt(aiPreview.selectionRange, aiPreview.html)
-          .run();
-      } else {
-        editor.commands.setContent(aiPreview.html);
-      }
-    } else {
-      const endPos = editor.state.doc.content.size;
-      editor.chain().focus().insertContentAt(endPos, aiPreview.html).run();
-    }
-    setSaveStatus('Unsaved');
-    setAiPreview(null);
-  };
-
   const handleInsertChatReply = (replyText) => {
     if (!editor || !replyText) return;
+    const html = markdownToHtml(replyText);
     const endPos = editor.state.doc.content.size;
-    editor
-      .chain()
-      .focus()
-      .insertContentAt(endPos, `<p>${replyText.replace(/\n/g, '<br/>')}</p>`)
-      .run();
+    editor.chain().focus().insertContentAt(endPos, html).run();
     setSaveStatus('Unsaved');
   };
 
@@ -644,6 +680,40 @@ export function NoteEditorPage() {
             </div>
           </div>
 
+          {/* AI Revision Preview Banner */}
+          {pendingRevision && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#8BD7D1] bg-[#CAEDDE]/40 dark:bg-[#414A50]/80 px-4 py-2 shrink-0 animate-fade-in">
+              <div className="flex items-center gap-2 text-xs font-medium text-[#414A50] dark:text-[#CAEDDE]">
+                <Sparkles className="h-3.5 w-3.5 text-[#8BD7D1]" />
+                <span>
+                  Previewing <strong>{pendingRevision.label}</strong> — review changes before saving
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleRejectRevision}
+                  className="h-7 px-2.5 text-xs"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Reject
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleApplyRevision}
+                  disabled={isSaving}
+                  className="h-7 px-3 text-xs bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Apply & Save
+                </Button>
+              </div>
+            </div>
+          )}
+
           {/* TipTap Document Canvas */}
           <div
             className="flex-1 overflow-y-auto px-6 py-8 pb-28 md:px-12 cursor-text"
@@ -696,73 +766,90 @@ export function NoteEditorPage() {
             showRightPanel ? 'lg:flex' : 'lg:hidden'
           )}
         >
-          {/* AI Header */}
-          <div className="flex h-12 shrink-0 items-center justify-between border-b px-3.5">
-            <div className="flex items-center gap-2 min-w-0">
+          {/* AI Header with New Chat & Quick Actions */}
+          <div className="flex h-12 shrink-0 items-center justify-between gap-1.5 border-b px-3">
+            <div className="flex items-center gap-1.5 min-w-0">
               <Sparkles className="h-4 w-4 text-[#8BD7D1] shrink-0" />
-              <span className="truncate text-xs font-semibold">AI Note Assistant</span>
+              <span className="truncate text-xs font-semibold">AI Assistant</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowRightPanel(false)}
-              className="hidden lg:inline-flex h-7 w-7 items-center justify-center rounded-md text-[#85A6B1] hover:bg-secondary hover:text-foreground"
-              title="Collapse AI assistant panel"
-              aria-label="Collapse AI assistant panel"
-            >
-              <PanelRightClose className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setAiTab('chat');
+                  setNewChatSignal((s) => s + 1);
+                }}
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
+                  aiTab === 'chat'
+                    ? 'bg-[#414A50] text-[#CAEDDE]'
+                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                )}
+                title="Start a new chat"
+              >
+                <Plus className="h-3 w-3 text-[#8BD7D1]" />
+                New Chat
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setAiTab((prev) => (prev === 'quick' ? 'chat' : 'quick'))
+                }
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition-colors',
+                  aiTab === 'quick'
+                    ? 'bg-[#414A50] text-[#CAEDDE]'
+                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                )}
+                title="Quick Actions"
+              >
+                <Wand2 className="h-3 w-3 text-[#8BD7D1]" />
+                Quick Actions
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowRightPanel(false)}
+                className="hidden lg:inline-flex h-7 w-7 items-center justify-center rounded-md text-[#85A6B1] hover:bg-secondary hover:text-foreground"
+                title="Collapse AI assistant panel"
+                aria-label="Collapse AI assistant panel"
+              >
+                <PanelRightClose className="h-4 w-4" />
+              </button>
+            </div>
           </div>
 
-          {/* Two Tabs: Chat & Quick Actions */}
-          <div className="grid grid-cols-2 border-b bg-card/30 p-1.5 gap-1 shrink-0">
-            <button
-              type="button"
-              onClick={() => setAiTab('chat')}
-              className={cn(
-                'flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition-colors',
-                aiTab === 'chat'
-                  ? 'bg-[#414A50] text-[#CAEDDE] shadow-sm'
-                  : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
-              )}
-            >
-              <MessageSquare className="h-3.5 w-3.5" />
-              Chat
-            </button>
-            <button
-              type="button"
-              onClick={() => setAiTab('quick')}
-              className={cn(
-                'flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition-colors',
-                aiTab === 'quick'
-                  ? 'bg-[#414A50] text-[#CAEDDE] shadow-sm'
-                  : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
-              )}
-            >
-              <Wand2 className="h-3.5 w-3.5" />
-              Quick Actions
-            </button>
-          </div>
-
-          {/* Tab Body */}
+          {/* Panel Body */}
           {aiTab === 'chat' ? (
             <div className="flex-1 min-h-0">
               <AiChatWorkspace
                 compact
+                hideToolbarControls
+                newChatSignal={newChatSignal}
                 noteId={noteData?._id || null}
                 notebookId={notebookData?._id || null}
-                context={{
-                  notebookTitle: notebookData?.title || '',
-                  pageTitle: currentTitle,
-                  pageText: editor?.getText() || '',
-                }}
+                getContext={getActivePageContext}
                 onInsertReply={handleInsertChatReply}
+                onPageRevision={handleReceivePageRevision}
               />
             </div>
           ) : (
             <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
               <div className="space-y-2">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Transform Selected Text or Page
+                <div className="flex items-center justify-between">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    Active Page Quick Actions
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setAiTab('chat')}
+                    className="inline-flex items-center gap-1 text-[11px] text-[#85A6B1] hover:text-foreground"
+                  >
+                    <MessageSquare className="h-3 w-3" />
+                    Back to Chat
+                  </button>
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  Applies to <strong>{currentTitle || 'Untitled Slide'}</strong> and previews the full revision in your editor.
                 </p>
                 <div className="grid grid-cols-1 gap-1.5">
                   {AI_QUICK_ACTIONS.map((action) => (
@@ -781,9 +868,21 @@ export function NoteEditorPage() {
               </div>
 
               {isRunningAction && (
-                <div className="flex items-center gap-2 rounded-xl border bg-card p-3 text-xs text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin text-[#8BD7D1]" />
-                  <span>Generating AI transformation...</span>
+                <div className="rounded-xl border bg-card p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span className="flex items-center gap-2">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#8BD7D1]" />
+                      <span>Generating revision...</span>
+                    </span>
+                    {actionStreamChars > 0 && (
+                      <span className="text-[10px]">{actionStreamChars} chars</span>
+                    )}
+                  </div>
+                  <div className="space-y-2 animate-pulse">
+                    <div className="h-2.5 w-4/5 rounded bg-muted" />
+                    <div className="h-2.5 w-full rounded bg-muted" />
+                    <div className="h-2.5 w-2/3 rounded bg-muted" />
+                  </div>
                 </div>
               )}
 
@@ -804,46 +903,6 @@ export function NoteEditorPage() {
                       Retry
                     </Button>
                   )}
-                </div>
-              )}
-
-              {aiPreview && (
-                <div className="rounded-xl border border-[#8BD7D1] bg-[#CAEDDE]/30 dark:bg-[#414A50]/50 p-3 space-y-2.5 animate-fade-in">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold text-[#414A50] dark:text-[#8BD7D1]">
-                      Preview: {aiPreview.action}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setAiPreview(null)}
-                      className="text-muted-foreground hover:text-foreground"
-                      aria-label="Discard preview"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                  <div
-                    className="rounded-lg border bg-background p-2.5 text-xs prose-sm max-h-56 overflow-y-auto"
-                    dangerouslySetInnerHTML={{ __html: aiPreview.html }}
-                  />
-                  <div className="flex items-center gap-1.5">
-                    <Button
-                      size="sm"
-                      className="h-7 flex-1 text-xs bg-[#414A50] text-[#CAEDDE]"
-                      onClick={() => applyPreview('replace')}
-                    >
-                      <Check className="h-3 w-3" />
-                      {aiPreview.selectionRange ? 'Replace Selection' : 'Replace Page'}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="h-7 flex-1 text-xs"
-                      onClick={() => applyPreview('insert')}
-                    >
-                      Insert Below
-                    </Button>
-                  </div>
                 </div>
               )}
             </div>
