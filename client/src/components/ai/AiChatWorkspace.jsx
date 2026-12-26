@@ -531,15 +531,15 @@ export function AiChatWorkspace({
 
       {/* Main Chat Column */}
       <div className="relative flex flex-1 flex-col min-w-0 min-h-0">
-        {/* Messages Thread (with inline + Chat & History controls, no separate header) */}
-        <div className="flex-1 overflow-y-auto px-3.5 pt-2.5 pb-4 space-y-3 min-h-0">
-          {!hideToolbarControls && (
-            <div
-              className={cn(
-                'flex items-center justify-between gap-2',
-                !compact && 'md:hidden'
-              )}
-            >
+        {/* Fixed + Chat & History Controls (non-scrolling, no separate header bar) */}
+        {!hideToolbarControls && (
+          <div
+            className={cn(
+              'shrink-0 px-3.5 pt-2.5 pb-1.5 space-y-2',
+              !compact && 'md:hidden'
+            )}
+          >
+            <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => {
@@ -570,104 +570,101 @@ export function AiChatWorkspace({
                 History ({conversations.length})
               </button>
             </div>
-          )}
 
-          {/* Inline New Chat Name Prompt */}
-          {showNewChatPrompt && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                handleNewChat(newChatTitle);
-              }}
-              className="rounded-xl border bg-card/90 p-2.5 space-y-2 animate-fade-in"
-            >
-              <p className="text-[11px] font-medium text-muted-foreground">
-                Name your new chat
-              </p>
-              <div className="flex items-center gap-1.5">
-                <Input
-                  autoFocus
-                  value={newChatTitle}
-                  onChange={(e) => setNewChatTitle(e.target.value)}
-                  placeholder="e.g. Lecture 4 Summary..."
-                  className="h-8 text-xs"
-                />
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="h-8 px-2.5 text-xs bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
-                >
-                  Create
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setShowNewChatPrompt(false);
-                    setNewChatTitle('');
-                  }}
-                  className="h-8 px-2 text-xs"
-                >
-                  Cancel
-                </Button>
-              </div>
-            </form>
-          )}
-
-          {/* Inline Collapsible History List */}
-          {showHistory && (
-            <div
-              className={cn(
-                'rounded-xl border bg-card/80 p-2.5 space-y-2 max-h-52 overflow-y-auto animate-fade-in',
-                !compact && 'md:hidden'
-              )}
-            >
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-[#85A6B1]" />
-                <Input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search previous chats..."
-                  className="h-7 pl-7 text-xs"
-                />
-              </div>
-
-              {filteredConversations.length === 0 ? (
-                <p className="py-2 text-center text-[11px] text-muted-foreground">
-                  No matching chats.
+            {showNewChatPrompt && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleNewChat(newChatTitle);
+                }}
+                className="rounded-xl border bg-card/90 p-2.5 space-y-2 animate-fade-in"
+              >
+                <p className="text-[11px] font-medium text-muted-foreground">
+                  Name your new chat
                 </p>
-              ) : (
-                <div className="space-y-1">
-                  {filteredConversations.map((conv) => (
-                    <div
-                      key={conv._id}
-                      onClick={() => {
-                        setActiveConvId(conv._id);
-                        setShowHistory(false);
-                      }}
-                      className={cn(
-                        'flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs',
-                        activeConvId === conv._id
-                          ? 'bg-[#CAEDDE]/50 text-[#414A50] dark:bg-[#414A50] dark:text-[#CAEDDE] font-medium'
-                          : 'hover:bg-secondary text-muted-foreground'
-                      )}
-                    >
-                      <span className="truncate">{conv.title}</span>
-                      <button
-                        type="button"
-                        onClick={(e) => handleDeleteConversation(e, conv._id)}
-                        className="text-muted-foreground hover:text-destructive"
-                        aria-label="Delete chat"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
+                <div className="flex items-center gap-1.5">
+                  <Input
+                    autoFocus
+                    value={newChatTitle}
+                    onChange={(e) => setNewChatTitle(e.target.value)}
+                    placeholder="e.g. Lecture 4 Summary..."
+                    className="h-8 text-xs"
+                  />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    className="h-8 px-2.5 text-xs bg-[#414A50] text-[#CAEDDE] hover:bg-[#414A50]/90"
+                  >
+                    Create
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      setShowNewChatPrompt(false);
+                      setNewChatTitle('');
+                    }}
+                    className="h-8 px-2 text-xs"
+                  >
+                    Cancel
+                  </Button>
                 </div>
-              )}
-            </div>
-          )}
+              </form>
+            )}
+
+            {showHistory && (
+              <div className="rounded-xl border bg-card/85 p-2.5 space-y-2 max-h-52 overflow-y-auto animate-fade-in">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3 w-3 -translate-y-1/2 text-[#85A6B1]" />
+                  <Input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search previous chats..."
+                    className="h-7 pl-7 text-xs"
+                  />
+                </div>
+
+                {filteredConversations.length === 0 ? (
+                  <p className="py-2 text-center text-[11px] text-muted-foreground">
+                    No matching chats.
+                  </p>
+                ) : (
+                  <div className="space-y-1">
+                    {filteredConversations.map((conv) => (
+                      <div
+                        key={conv._id}
+                        onClick={() => {
+                          setActiveConvId(conv._id);
+                          setShowHistory(false);
+                        }}
+                        className={cn(
+                          'flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-xs',
+                          activeConvId === conv._id
+                            ? 'bg-[#CAEDDE]/50 text-[#414A50] dark:bg-[#414A50] dark:text-[#CAEDDE] font-medium'
+                            : 'hover:bg-secondary text-muted-foreground'
+                        )}
+                      >
+                        <span className="truncate">{conv.title}</span>
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteConversation(e, conv._id)}
+                          className="text-muted-foreground hover:text-destructive"
+                          aria-label="Delete chat"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Scrollable Messages Thread */}
+        <div className="flex-1 overflow-y-auto px-3.5 pt-2 pb-4 space-y-3 min-h-0">
           {isLoadingMessages ? (
             <div className="flex h-32 items-center justify-center">
               <Loader2 className="h-5 w-5 animate-spin text-[#8BD7D1]" />

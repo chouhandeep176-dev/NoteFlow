@@ -42,38 +42,28 @@ export function AuthLayout({
   badgeLabel = 'WELCOME BACK',
 }) {
   return (
-    <div className="relative flex min-h-screen w-full flex-col lg:flex-row overflow-hidden bg-[#19252b]">
-      {/* Unified Full-Viewport Background Image & Seamless Gradient */}
-      <img
-        src={heroWorkspaceImg}
-        alt=""
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-45 lg:opacity-65"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 hidden lg:block"
-        style={{
-          background:
-            'linear-gradient(90deg, rgba(20, 32, 37, 0.92) 0%, rgba(24, 42, 48, 0.72) 38%, rgba(232, 247, 242, 0.86) 60%, rgba(245, 252, 249, 0.96) 100%)',
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 lg:hidden bg-gradient-to-br from-[#eff9f6]/95 via-[#f6fcfa]/92 to-[#dff3ec]/95"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-25"
-        style={{
-          backgroundImage:
-            'linear-gradient(to right, rgba(133, 166, 177, 0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(133, 166, 177, 0.16) 1px, transparent 1px)',
-          backgroundSize: '36px 36px',
-        }}
-      />
-
-      {/* Left 50%: Editorial Showcase */}
-      <section className="relative z-10 hidden lg:flex lg:w-1/2 flex-col justify-center px-12 xl:px-16 py-12 text-[#CAEDDE]">
+    <div className="flex min-h-screen w-full flex-col lg:flex-row overflow-x-hidden">
+      {/* Left 50%: Deep Atmospheric Charcoal-Teal Editorial Showcase */}
+      <section className="relative hidden lg:flex lg:w-1/2 flex-col justify-center overflow-hidden bg-[#19252b] px-12 xl:px-16 py-12 text-[#CAEDDE]">
+        <img
+          src={heroWorkspaceImg}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right opacity-35"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#162126] via-[#1b2a30]/90 to-[#243c42]/55"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-25"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(139, 215, 209, 0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(139, 215, 209, 0.14) 1px, transparent 1px)',
+            backgroundSize: '36px 36px',
+          }}
+        />
 
         <div className="relative z-10 max-w-lg space-y-7">
           <Link to="/" className="inline-flex items-center gap-3 group">
@@ -102,7 +92,7 @@ export function AuthLayout({
               return (
                 <div
                   key={item.title}
-                  className="flex items-start gap-3 rounded-xl border border-[#8BD7D1]/20 bg-[#1c2b31]/70 p-3.5 backdrop-blur-md"
+                  className="flex items-start gap-3 rounded-xl border border-[#8BD7D1]/20 bg-[#1c2b31]/75 p-3.5 backdrop-blur-md"
                 >
                   <div
                     className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${item.iconStyle}`}
@@ -122,8 +112,23 @@ export function AuthLayout({
         </div>
       </section>
 
-      {/* Right 50%: Auth Form */}
-      <main className="relative z-10 flex w-full lg:w-1/2 shrink-0 flex-col justify-center px-6 py-10 sm:px-10 lg:px-14 text-[#2b343a]">
+      {/* Right 50%: Bright Mint-White Editorial Auth Panel */}
+      <main className="relative flex w-full lg:w-1/2 shrink-0 flex-col justify-center overflow-hidden bg-gradient-to-br from-[#eff9f6] via-[#f6fcfa] to-[#dff3ec] px-6 py-10 sm:px-10 lg:px-14 text-[#2b343a]">
+        {/* Subtle Grid & Soft Teal Corner Glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-45"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(133, 166, 177, 0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(133, 166, 177, 0.14) 1px, transparent 1px)',
+            backgroundSize: '36px 36px',
+          }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 -right-24 h-80 w-80 rounded-full bg-[#8BD7D1]/35 blur-3xl"
+        />
+
         <div className="relative z-10 mx-auto w-full max-w-[400px] space-y-6 animate-fade-in">
           {/* Mobile Brand Header */}
           <div className="flex items-center justify-center lg:hidden">
